@@ -11,7 +11,7 @@ const { verifyAdmin, verifyThree, verifyBoth } = require("../middleware/authoriz
 
 
 SubcategoryRouter.post("",  verifyAdmin,subcategoryUploader.single("pic"), createRecord)
-SubcategoryRouter.get("",verifyThree, getRecord)
+SubcategoryRouter.get("", getRecord)
 SubcategoryRouter.get("/:_id",verifyBoth, getSingleRecord)
 SubcategoryRouter.put("/:_id", verifyAdmin,  subcategoryUploader.single("pic"), updateRecord)
 SubcategoryRouter.delete("/:_id",verifyAdmin,  deleteRecord)

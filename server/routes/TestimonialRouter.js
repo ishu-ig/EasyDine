@@ -12,7 +12,7 @@ const { createRecord,
 
 
 TestimonialRouter.post("",verifyAdmin, testimonialUploader.single("pic"), createRecord)
-TestimonialRouter.get("",verifyThree, getRecord)
+TestimonialRouter.get("", getRecord)
 TestimonialRouter.get("/:_id",verifyThree, getSingleRecord)
 TestimonialRouter.put("/:_id",verifyAdmin, testimonialUploader.single("pic"), updateRecord)
 TestimonialRouter.delete("/:_id",verifyAdmin, verifyAdmin, deleteRecord)

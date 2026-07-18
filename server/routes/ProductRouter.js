@@ -15,7 +15,7 @@ const {
 
 // ── Product CRUD ──────────────────────────────────────────────────────────────
 ProductRouter.post(   "", verifyBoth,      productUploader.single("pic"), createRecord)
-ProductRouter.get(    "",  verifyThree,                                                getRecord)
+ProductRouter.get(    "",                                                getRecord)
 ProductRouter.get(    "/:_id", verifyBoth    ,                                 getSingleRecord)
 ProductRouter.put(    "/:_id", verifyBoth,  productUploader.single("pic"), updateRecord)
 ProductRouter.delete( "/:_id",  verifyBoth,                              deleteRecord)

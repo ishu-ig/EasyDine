@@ -46,7 +46,7 @@ ResturentRouter.post(
     createRecord
 );
 
-ResturentRouter.get("/", verifyFour, getRecord);
+ResturentRouter.get("/",  getRecord);
 
 ResturentRouter.put(
     "/user/:_id",

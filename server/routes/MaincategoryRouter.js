@@ -11,7 +11,7 @@ const { createRecord,
 
 
 MaincategoryRouter.post("", verifyAdmin, maincategoryUploader.single("pic"), createRecord)
-MaincategoryRouter.get("",verifyThree, getRecord)
+MaincategoryRouter.get("", getRecord)
 MaincategoryRouter.get("/:_id", verifyThree,getSingleRecord)
 MaincategoryRouter.put("/:_id", verifyAdmin, maincategoryUploader.single("pic"), updateRecord)
 MaincategoryRouter.delete("/:_id", verifyAdmin, deleteRecord)
