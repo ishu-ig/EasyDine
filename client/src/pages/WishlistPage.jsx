@@ -351,7 +351,7 @@ export default function WishlistPage() {
                                     <div className="wl-card" key={item._id}>
                                         <div className="wl-img-wrap">
                                             <img
-                                                src={`${process.env.REACT_APP_BACKEND_SERVER}/${item.product.pic}`}
+                                                src={item.product.pic}
                                                 alt={item.product.name}
                                             />
                                             {item.product?.discount > 0 && (
