@@ -18,7 +18,7 @@ const whitelist = [
     "http://localhost:3000",
     "http://localhost:4000",
     "http://localhost:8000",
-    "https://easy-dineadmin.vercel.app",
+    "https://easy-dine-iota.vercel.app",
     "https://easydine-86b9.onrender.com"
 ];
 
