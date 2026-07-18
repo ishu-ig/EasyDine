@@ -166,6 +166,9 @@ export default function ProductDetailPage() {
   const [lightboxOpen, setLightbox]   = useState(false)
   const [cartLoading, setCartLoading] = useState(false)
 
+  // ── share state
+  const [shareCopied, setShareCopied] = useState(false)
+
   // ── review state
   const [reviewRating, setReviewRating]   = useState(5)
   const [reviewComment, setReviewComment] = useState('')
@@ -377,6 +380,44 @@ export default function ProductDetailPage() {
     } else {
       alert('Login to add items to your wishlist')
       navigate('/login')
+    }
+  }
+
+  /*
+   * ── Share ──────────────────────────────────────────────────────────
+   * Uses the Web Share API where available (mobile browsers, some
+   * desktop browsers) to open the native share sheet. Falls back to
+   * copying the link to the clipboard, with a small "Link copied!"
+   * tooltip shown for 2s. If the clipboard API itself is unavailable
+   * (older browser / non-HTTPS context), falls back once more to a
+   * plain prompt() so the link is still obtainable.
+   *
+   * Uses window.location.origin (the frontend's own domain) rather than
+   * REACT_APP_BACKEND_SERVER, since that env var points at the API host —
+   * ⚠️ if the frontend is ever deployed on a different domain than the
+   * canonical share domain, swap this for that fixed value instead.
+   */
+  async function shareProduct() {
+    const shareUrl = `${window.location.origin}/product/${_id}`
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: data?.name || 'Check out this dish',
+          url: shareUrl,
+        })
+      } catch (err) {
+        // user cancelled the native share sheet — no-op
+      }
+      return
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareUrl)
+      setShareCopied(true)
+      setTimeout(() => setShareCopied(false), 2000)
+    } catch (err) {
+      window.prompt('Copy this link:', shareUrl)
     }
   }
 
@@ -684,6 +725,35 @@ const images = (() => {
                       title="Save to Wishlist"
                     >
                       <i className="fa fa-heart" />
+                    </button>
+
+                    <button
+                      className="pdp-wish-btn"
+                      style={{ ...styles.wishBtn, position: 'relative' }}
+                      onClick={shareProduct}
+                      aria-label="Share this dish"
+                      title="Share"
+                    >
+                      <i className={`fa ${shareCopied ? 'fa-check' : 'fa-share-alt'}`} />
+                      {shareCopied && (
+                        <span
+                          style={{
+                            position: 'absolute',
+                            bottom: '-26px',
+                            left: '50%',
+                            transform: 'translateX(-50%)',
+                            background: 'var(--dark)',
+                            color: '#fff',
+                            fontSize: '0.68rem',
+                            fontWeight: 600,
+                            padding: '3px 10px',
+                            borderRadius: 6,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          Link copied!
+                        </span>
+                      )}
                     </button>
                   </div>
 

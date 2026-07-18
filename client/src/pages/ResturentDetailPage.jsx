@@ -97,6 +97,45 @@ const S = {
     color: "#fff",
     border: "1px solid rgba(255,255,255,0.25)",
   },
+  /*
+   * ── Share button ──
+   * Small icon-only circle in the top-right corner of the hero image,
+   * matching the same frosted-glass treatment used elsewhere on this
+   * card (heroPill / statusBadge use backdropFilter blur + translucent
+   * background) so it reads as part of the existing design rather than
+   * a bolted-on control.
+   */
+  shareBtn: {
+    position: "absolute",
+    top: 16,
+    right: 16,
+    zIndex: 3,
+    width: 38,
+    height: 38,
+    borderRadius: "50%",
+    border: "1px solid rgba(255,255,255,0.25)",
+    background: "rgba(255,255,255,0.18)",
+    backdropFilter: "blur(10px)",
+    color: "#fff",
+    fontSize: "0.9rem",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    cursor: "pointer",
+    transition: C.transition,
+  },
+  shareTooltip: {
+    position: "absolute",
+    top: 46,
+    right: 0,
+    background: C.dark,
+    color: "#fff",
+    fontSize: "0.68rem",
+    fontWeight: 600,
+    padding: "3px 10px",
+    borderRadius: 6,
+    whiteSpace: "nowrap",
+  },
   chipRow: { display: "flex", flexWrap: "wrap", gap: 10, marginTop: 14 },
   chip: {
     display: "flex",
@@ -553,6 +592,9 @@ export default function ResturentDetailPage() {
   const [mode, setMode] = useState("COD");
   const [show, setShow] = useState(false);
 
+  // ── share state
+  const [shareCopied, setShareCopied] = useState(false);
+
   // ── Comment state
   const [comments, setComments] = useState([]);
   const [commentText, setCommentText] = useState("");
@@ -816,6 +858,38 @@ export default function ResturentDetailPage() {
     }
   }
 
+  /*
+   * ── Share ──────────────────────────────────────────────────────────
+   * Same pattern as ProductDetailPage: Web Share API where supported,
+   * clipboard copy + small tooltip otherwise, plain prompt() as a last
+   * resort. Uses window.location.origin rather than
+   * REACT_APP_BACKEND_SERVER (that env var points at the API host, not
+   * necessarily the frontend's own domain).
+   */
+  async function shareResturent() {
+    const shareUrl = `${window.location.origin}/resturent/${_id}`;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: data?.name || "Check out this restaurant",
+          url: shareUrl,
+        });
+      } catch (err) {
+        // user cancelled the native share sheet — no-op
+      }
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setShareCopied(true);
+      setTimeout(() => setShareCopied(false), 2000);
+    } catch (err) {
+      window.prompt("Copy this link:", shareUrl);
+    }
+  }
+
   const allSlots = generateTimeSlots(data.openTime, data.closeTime);
   // Only slots that are still bookable for the currently-selected date —
   // if the date is today, anything at or before the current time is
@@ -841,6 +915,7 @@ export default function ResturentDetailPage() {
         .rdp-review-card:hover{ transform:translateY(-3px); box-shadow:var(--shadow-md)!important }
         .rdp-submit-btn:hover { background:var(--primary)!important; transform:translateY(-1px) }
         .rdp-hero-img:hover   { transform:scale(1.03) }
+        .rdp-share-btn:hover  { background:rgba(255,255,255,0.32)!important; transform:scale(1.08) }
         select:focus, input:focus, textarea:focus { border-color:var(--primary)!important; box-shadow:0 0 0 3px rgba(200,64,10,0.12) }
       `}</style>
 
@@ -857,6 +932,21 @@ export default function ResturentDetailPage() {
                   className="rdp-hero-img"
                 />
                 <div style={S.heroGradient} />
+
+                <button
+                  type="button"
+                  className="rdp-share-btn"
+                  style={S.shareBtn}
+                  onClick={shareResturent}
+                  aria-label="Share this restaurant"
+                  title="Share"
+                >
+                  <i className={`fa ${shareCopied ? "fa-check" : "fa-share-alt"}`} />
+                  {shareCopied && (
+                    <span style={S.shareTooltip}>Link copied!</span>
+                  )}
+                </button>
+
                 <div style={S.heroMeta}>
                   <div style={S.heroName}>{data.name}</div>
                   {avgRating && (

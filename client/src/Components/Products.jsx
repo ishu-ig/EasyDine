@@ -323,7 +323,6 @@ export default function Products({ data, show, disableOrdering }) {
         }
         .prod-card-cart,
         .prod-card-wishlist {
-          flex: 1;
           display: flex;
           align-items: center;
           justify-content: center;
@@ -342,6 +341,7 @@ export default function Products({ data, show, disableOrdering }) {
           cursor: pointer;
         }
         .prod-card-cart {
+          flex: 1;
           background: var(--primary);
           color: white;
           transition: background 0.25s;
@@ -350,6 +350,7 @@ export default function Products({ data, show, disableOrdering }) {
           background: var(--gray);
         }
         .prod-card-wishlist {
+          flex: 0 0 clamp(42px, 12vw, 56px);
           background: #fff0f3;
           color: #f43f5e;
           transition: background 0.25s, color 0.25s;
@@ -372,6 +373,7 @@ export default function Products({ data, show, disableOrdering }) {
         @media (max-width: 480px) {
           .prod-card-actions { flex-direction: column; }
           .prod-card-wishlist {
+            flex-basis: auto;
             border-left: none;
             border-top: 1px solid rgba(200,64,10,0.08);
           }
@@ -502,9 +504,6 @@ export default function Products({ data, show, disableOrdering }) {
                     aria-label={inWishlist ? "Remove from wishlist" : "Add to wishlist"}
                   >
                     <i className={inWishlist ? "fa fa-heart" : "fa fa-heart-o"}></i>
-                    <span className="prod-card-wishlist-label">
-                      {inWishlist ? "Wishlisted" : "Wishlist"}
-                    </span>
                   </button>
                 </div>
               </div>
