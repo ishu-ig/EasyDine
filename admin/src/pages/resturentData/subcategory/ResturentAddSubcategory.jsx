@@ -145,11 +145,11 @@ export default function ResturentAddSubcategory() {
                 </p>
               </div>
             </div>
-            <div className="heading-actions">
+            {/* <div className="heading-actions">
               <Link className="btn btn-primary btn-sm" to="/Subcategory/create">
                 <i className="bi bi-plus-circle" aria-hidden="true"></i> Add Category
               </Link>
-            </div>
+            </div> */}
           </div>
 
           <section className="row g-3 mt-2 mb-1" aria-label="Subcategory summary">
