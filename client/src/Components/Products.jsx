@@ -1,7 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import { createWishlist, deleteWishlist } from "../Redux/ActionCreators/WishlistActionCreators";
+import {
+  createWishlist,
+  deleteWishlist,
+  getWishlist,
+} from "../Redux/ActionCreators/WishlistActionCreators";
 // ⚠️ ADJUST: path above to match your actual wishlist action file location.
 
 /*
@@ -76,23 +80,6 @@ function isItemDisabled(item, disableOrdering) {
 }
 
 /*
- * ⚠️ ASSUMPTION: after a successful login, the app stores the logged-in
- * user object as JSON under localStorage key "user"
- * (e.g. localStorage.setItem("user", JSON.stringify(res.data))).
- * If your login flow uses a different key, stores only a token, or
- * keeps the user in redux under a root key that isn't in the
- * combineReducers you shared, swap this function's body accordingly.
- */
-function getLoggedInUser() {
-  try {
-    const raw = localStorage.getItem("user");
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-/*
  * ⚠️ ASSUMPTION: WishlistStateData holds an array of wishlist entries
  * under a `.wishlist` field, and each entry looks like:
  *   { _id, product: <populated product object OR just an id>, user: <id> }
@@ -113,9 +100,7 @@ export default function Products({ data, show, disableOrdering }) {
   const dispatch = useDispatch();
 
   // ⚠️ ADJUST: field name inside WishlistStateData if it isn't `.wishlist`.
-  const wishlist = useSelector((state) => state.WishlistStateData?.wishlist) || [];
-
-  const [user] = useState(getLoggedInUser); // read once on mount
+  const wishlist = useSelector((state) => state.WishlistStateData) || [];
 
   const [displayedData, setDisplayedData] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -128,6 +113,14 @@ export default function Products({ data, show, disableOrdering }) {
     setDisplayedData(openOnly.slice(0, itemsToShow));
   }, [data, itemsToShow]);
 
+  const userId = localStorage.getItem("userid");
+
+  useEffect(() => {
+    if (userId) {
+      dispatch(getWishlist())
+    }
+  }, [dispatch, userId]);
+
   function loadMore() {
     setLoading(true);
     setTimeout(() => {
@@ -138,7 +131,8 @@ export default function Products({ data, show, disableOrdering }) {
 
   function handleWishlistToggle(e, item) {
     e.preventDefault();
-    if (!user?._id) {
+    const currentUserId = localStorage.getItem("userid");
+    if (!currentUserId) {
       // ⚠️ ADJUST: route to match your actual login page path.
       window.location.href = "/login";
       return;
@@ -152,7 +146,7 @@ export default function Products({ data, show, disableOrdering }) {
     } else {
       // ⚠️ ADJUST payload if your CREATE_WISHLIST saga expects different
       // field names — e.g. { productId } instead of { product }.
-      dispatch(createWishlist({ product: item._id, user: user._id }));
+      dispatch(createWishlist({ product: item._id, user: currentUserId }));
     }
   }
 
@@ -202,7 +196,7 @@ export default function Products({ data, show, disableOrdering }) {
           .prod-card:not(.prod-card-closed):hover .prod-card-img { transform: scale(1.07); }
           .prod-card-name:hover { color: var(--primary) !important; }
           .prod-card-cart:hover { background: var(--accent) !important; }
-          .prod-card-wishlist:not(.prod-card-wishlist-active):hover { background: #f43f5e !important; color: white !important; }
+          .prod-card-wishlist:not(.prod-card-wishlist-active):hover { background: #d81e3f !important; color: white !important; }
           .prod-card-wishlist:not(.prod-card-wishlist-active):hover i { color: white !important; }
         }
         /* ── Closed-restaurant state: greyed out, non-interactive ── */
@@ -323,6 +317,7 @@ export default function Products({ data, show, disableOrdering }) {
         }
         .prod-card-cart,
         .prod-card-wishlist {
+          flex: 1;
           display: flex;
           align-items: center;
           justify-content: center;
@@ -341,7 +336,6 @@ export default function Products({ data, show, disableOrdering }) {
           cursor: pointer;
         }
         .prod-card-cart {
-          flex: 1;
           background: var(--primary);
           color: white;
           transition: background 0.25s;
@@ -350,18 +344,20 @@ export default function Products({ data, show, disableOrdering }) {
           background: var(--gray);
         }
         .prod-card-wishlist {
-          flex: 0 0 clamp(42px, 12vw, 56px);
-          background: #fff0f3;
-          color: #f43f5e;
+          background: #f43f5e;
+          color: white;
           transition: background 0.25s, color 0.25s;
           border-left: 1px solid rgba(200,64,10,0.08);
         }
-        .prod-card-wishlist-active {
-          background: #f43f5e;
+        .prod-card-wishlist i {
           color: white;
         }
+        .prod-card-wishlist-active {
+          background: #fff0f3;
+          color: #f43f5e;
+        }
         .prod-card-wishlist-active i {
-          color: white;
+          color: #f43f5e;
         }
         .prod-card-cart i,
         .prod-card-wishlist i {
@@ -373,7 +369,6 @@ export default function Products({ data, show, disableOrdering }) {
         @media (max-width: 480px) {
           .prod-card-actions { flex-direction: column; }
           .prod-card-wishlist {
-            flex-basis: auto;
             border-left: none;
             border-top: 1px solid rgba(200,64,10,0.08);
           }
@@ -504,6 +499,9 @@ export default function Products({ data, show, disableOrdering }) {
                     aria-label={inWishlist ? "Remove from wishlist" : "Add to wishlist"}
                   >
                     <i className={inWishlist ? "fa fa-heart" : "fa fa-heart-o"}></i>
+                    <span className="prod-card-wishlist-label">
+                      {inWishlist ? "Wishlisted" : "Wishlist"}
+                    </span>
                   </button>
                 </div>
               </div>
