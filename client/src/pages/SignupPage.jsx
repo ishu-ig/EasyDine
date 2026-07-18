@@ -16,6 +16,8 @@ export default function SignupPage() {
     let [show, setShow] = useState(false)
     let [showPassword, setShowPassword] = useState(false)
     let [showConfirmPassword, setShowConfirmPassword] = useState(false)
+    // Terms & Conditions must be ticked before the form can submit.
+    let [agreeTerms, setAgreeTerms] = useState(false)
 
     function getInputData(e) {
         let { name, value } = e.target
@@ -25,6 +27,10 @@ export default function SignupPage() {
 
     async function postData(e) {
         e.preventDefault()
+        if (!agreeTerms) {
+            setShow(true)
+            return
+        }
         if (data.password === data.cpassword) {
             let error = Object.values(errorMessage).find(x => x !== "")
             if (error) setShow(true)
@@ -217,11 +223,24 @@ export default function SignupPage() {
                                 </div>
                             </div>
 
-                            {/* Remember me */}
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.85rem', color: '#7A6E65', marginBottom: '24px' }}>
-                                <input type="checkbox" style={{ accentColor: '#C8400A', width: '15px', height: '15px' }} />
-                                I agree to the <Link to="#" style={{ color: '#C8400A', fontWeight: '600', textDecoration: 'none' }}>Terms of Service</Link>
-                            </label>
+                            {/* Terms of Service — required before submit */}
+                            <div style={{ marginBottom: '6px' }}>
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.85rem', color: '#7A6E65' }}>
+                                    <input
+                                        type="checkbox"
+                                        checked={agreeTerms}
+                                        onChange={e => setAgreeTerms(e.target.checked)}
+                                        style={{ accentColor: '#C8400A', width: '15px', height: '15px' }}
+                                    />
+                                    I agree to the <Link to="#" style={{ color: '#C8400A', fontWeight: '600', textDecoration: 'none' }}>Terms of Service</Link>
+                                </label>
+                                {show && !agreeTerms && (
+                                    <p style={{ color: '#A32D2D', fontSize: '0.78rem', margin: '5px 0 0' }}>
+                                        You must agree to the Terms of Service to continue
+                                    </p>
+                                )}
+                            </div>
+                            <div style={{ marginBottom: '18px' }}></div>
 
                             {/* Submit */}
                             <button type="submit" style={{
@@ -246,29 +265,35 @@ export default function SignupPage() {
                                 <div style={{ flex: 1, height: '1px', background: 'rgba(200,64,10,0.15)' }}></div>
                             </div>
 
-                            {/* Social */}
-                            <div style={{ display: 'flex', gap: '12px', marginBottom: '24px' }}>
+                            {/* Social — disabled until these providers are wired up */}
+                            <div style={{ display: 'flex', gap: '12px', marginBottom: '8px' }}>
                                 {[{ icon: 'fab fa-google', label: 'Google' }, { icon: 'fab fa-facebook-f', label: 'Facebook' }].map(({ icon, label }) => (
-                                    <button key={label} type="button" style={{
-                                        flex: 1, padding: '11px',
-                                        background: '#fff', border: '1.5px solid rgba(200,64,10,0.2)',
-                                        borderRadius: '10px', fontSize: '0.85rem', fontWeight: '600',
-                                        color: '#1C1009', cursor: 'pointer',
-                                        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-                                        fontFamily: "'DM Sans', sans-serif"
-                                    }}
-                                        onMouseEnter={e => { e.currentTarget.style.borderColor = '#C8400A'; e.currentTarget.style.background = '#FDF6EE' }}
-                                        onMouseLeave={e => { e.currentTarget.style.borderColor = 'rgba(200,64,10,0.2)'; e.currentTarget.style.background = '#fff' }}
+                                    <button
+                                        disabled={true}
+                                        key={label}
+                                        type="button"
+                                        title="Will be added soon"
+                                        style={{
+                                            flex: 1, padding: '11px',
+                                            background: '#F5F0EA', border: '1.5px solid rgba(200,64,10,0.12)',
+                                            borderRadius: '10px', fontSize: '0.85rem', fontWeight: '600',
+                                            color: '#A8998C', cursor: 'not-allowed',
+                                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
+                                            fontFamily: "'DM Sans', sans-serif"
+                                        }}
                                     >
-                                        <i className={icon} style={{ color: '#C8400A', fontSize: '14px' }}></i>
+                                        <i className={icon} style={{ color: '#A8998C', fontSize: '14px' }}></i>
                                         {label}
                                     </button>
                                 ))}
                             </div>
+                            <p style={{ textAlign: 'center', margin: '0 0 24px', fontSize: '0.75rem', color: '#A8998C' }}>
+                                Google & Facebook sign up coming soon
+                            </p>
 
                             <p style={{ textAlign: 'center', margin: 0, fontSize: '0.87rem', color: '#7A6E65' }}>
                                 Already have an account?{' '}
-                                <Link to="/login" style={{ color: '#C8400A', fontWeight: '600', textDecoration: 'none' }}>Sign in</Link>
+                                <Link to="/login" style={{ color: '#C8400A', fontWeight: '600', textDecoration: 'none' }}>Login</Link>
                             </p>
                         </form>
                     </div>

@@ -9,7 +9,8 @@ async function createRecord(req, res) {
             .populate("user", ["name", "username"])
             .populate({
                 path: "product",
-                select: "name mincategory resturent basePrice discount finalPrice pic",
+                select: "name maincategory subcategory resturent discount pic variants",
+
                 populate:  [
                     {
                         path: "maincategory",
@@ -63,7 +64,8 @@ async function getRecord(req, res) {
             .populate("user", ["name", "username"])
             .populate({
                 path: "product",
-                select: "name mincategory resturent basePrice discount finalPrice pic",
+                select: "name maincategory subcategory resturent discount pic variants",
+
                 populate:  [
                     {
                         path: "maincategory",
@@ -100,7 +102,8 @@ async function getSingleRecord(req, res) {
             .populate("user", ["name", "username"])
             .populate({
                 path: "product",
-                select: "name mincategory resturent basePrice discount finalPrice pic",
+                select: "name maincategory subcategory resturent discount pic variants",
+
                 populate:  [
                     {
                         path: "maincategory",

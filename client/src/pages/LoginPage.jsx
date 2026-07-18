@@ -110,6 +110,36 @@ function PrimaryButton({ children, ...props }) {
     )
 }
 
+// Google/Facebook aren't wired up yet — shown but disabled, same
+// treatment as the Signup page, so the two auth screens stay consistent.
+function SocialLoginRow() {
+    return (
+        <>
+            <div className="auth-social-row">
+                {[
+                    { icon: 'fab fa-google', label: 'Google' },
+                    { icon: 'fab fa-facebook-f', label: 'Facebook' }
+                ].map(({ icon, label }) => (
+                    <button
+                        key={label}
+                        type="button"
+                        disabled={true}
+                        title="Will be added soon"
+                        className="auth-social-btn"
+                        style={{ opacity: 0.55, cursor: 'not-allowed' }}
+                    >
+                        <i className={icon}></i>
+                        {label}
+                    </button>
+                ))}
+            </div>
+            <p style={{ textAlign: 'center', margin: '8px 0 0', fontSize: '0.75rem', color: '#A8998C' }}>
+                Google & Facebook sign in coming soon
+            </p>
+        </>
+    )
+}
+
 /* ---------------------------------------------------------------- */
 /* Password login (username/email + password)                       */
 /* ---------------------------------------------------------------- */
@@ -186,6 +216,7 @@ function PasswordLogin({ navigate }) {
                         name="password"
                         value={data.password}
                         onChange={getInputData}
+                        style={{ paddingLeft: "40px" }}
                         placeholder="Enter your password"
                         className={`auth-input with-toggle${errorMessage ? ' has-error' : ''}`}
                     />
@@ -223,18 +254,8 @@ function PasswordLogin({ navigate }) {
                 <div className="auth-divider-line"></div>
             </div>
 
-            {/* Social Buttons */}
-            <div className="auth-social-row">
-                {[
-                    { icon: 'fab fa-google', label: 'Google' },
-                    { icon: 'fab fa-facebook-f', label: 'Facebook' }
-                ].map(({ icon, label }) => (
-                    <button key={label} type="button" className="auth-social-btn">
-                        <i className={icon}></i>
-                        {label}
-                    </button>
-                ))}
-            </div>
+            {/* Social Buttons — disabled, coming soon */}
+            <SocialLoginRow />
         </form>
     )
 }
