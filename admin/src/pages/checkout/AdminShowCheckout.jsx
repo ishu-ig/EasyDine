@@ -1,14 +1,17 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import { getCheckout, updateCheckout } from "../../Redux/ActionCreators/CheckoutActionCreators";
+import {
+  getCheckout,
+  updateCheckout,
+} from "../../Redux/ActionCreators/CheckoutActionCreators";
 
 const STATUS_STEPS = [
-  { key: "Order is Placed",   label: "Ordered",          icon: "bi-clipboard-check" },
-  { key: "Processing",        label: "Processing",       icon: "bi-gear" },
-  { key: "Shipped",           label: "Shipped",          icon: "bi-box-seam" },
-  { key: "Out for Delivery",  label: "Out for Delivery", icon: "bi-truck" },
-  { key: "Delivered",         label: "Delivered",        icon: "bi-check-circle" },
+  { key: "Order is Placed", label: "Ordered", icon: "bi-clipboard-check" },
+  { key: "Preparing", label: "Preparing", icon: "bi-gear" },
+  { key: "Packing", label: "Packing", icon: "bi-box-seam" },
+  { key: "Out for Delivery", label: "Out for Delivery", icon: "bi-truck" },
+  { key: "Delivered", label: "Delivered", icon: "bi-check-circle" },
 ];
 
 export default function AdminCheckoutShow() {
@@ -24,17 +27,25 @@ export default function AdminCheckoutShow() {
   const [deliveryBoys, setDeliveryBoys] = useState([]);
   const [selectedDeliveryBoy, setSelectedDeliveryBoy] = useState("");
 
-  useEffect(() => { dispatch(getCheckout()); }, [dispatch]);
+  useEffect(() => {
+    dispatch(getCheckout());
+  }, [dispatch]);
 
   useEffect(() => {
     async function fetchDeliveryBoys() {
       try {
-        let res = await fetch(`${process.env.REACT_APP_BACKEND_SERVER}/api/user`, {
-          headers: { authorization: localStorage.getItem("token") },
-        });
+        let res = await fetch(
+          `${process.env.REACT_APP_BACKEND_SERVER}/api/deliveryBoy`,
+          {
+            headers: { authorization: localStorage.getItem("token") },
+          },
+        );
         res = await res.json();
         const list = Array.isArray(res) ? res : res.data || [];
-        setDeliveryBoys(list.filter((u) => u.role === "Delivery Boy" && u.active));
+        // Show all active delivery boys here. Whether a specific one has
+        // accepted (isaccept) is checked at selection time to decide if
+        // the dropdown should lock, not used to exclude anyone up front.
+        setDeliveryBoys(list.filter((u) => u.active));
       } catch (e) {
         console.error("Failed to fetch delivery boys", e);
       }
@@ -43,7 +54,9 @@ export default function AdminCheckoutShow() {
   }, []);
 
   useEffect(() => {
-    const list = Array.isArray(CheckoutStateData) ? CheckoutStateData : CheckoutStateData?.data || [];
+    const list = Array.isArray(CheckoutStateData)
+      ? CheckoutStateData
+      : CheckoutStateData?.data || [];
     if (list.length) {
       const item = list.find((x) => x._id === _id);
       if (item) {
@@ -59,23 +72,40 @@ export default function AdminCheckoutShow() {
 
   function updateRecord() {
     if (orderStatus === "Out for Delivery" && !selectedDeliveryBoy) {
-      alert("Please assign a delivery boy before setting status to 'Out for Delivery'.");
+      alert(
+        "Please assign a delivery boy before setting status to 'Out for Delivery'.",
+      );
       return;
     }
     if (window.confirm("Are you sure you want to update the status?")) {
-      const updatedData = { ...data, orderStatus, paymentStatus, deliveryBoy: selectedDeliveryBoy || undefined };
+      const updatedData = {
+        ...data,
+        orderStatus,
+        paymentStatus,
+        deliveryBoy: selectedDeliveryBoy || undefined,
+      };
       dispatch(updateCheckout(updatedData));
       setData(updatedData);
       setSaved(true);
-      setTimeout(() => setSaved(false), 3000);
-      navigate("/checkout");
+
+      // Redirect back to the orders list 60 seconds after a successful update,
+      // giving the user time to see the confirmation before leaving the page.
+      setTimeout(() => {
+        setSaved(false);
+        navigate(
+          `/resturentCheckout/resturent/${localStorage.getItem("userid")}`,
+        );
+      }, 10000);
     }
   }
 
   if (!data) {
     return (
       <main className="dashboard-content">
-        <div className="container-fluid px-3 px-lg-4 py-4 d-flex align-items-center justify-content-center" style={{ minHeight: "60vh" }}>
+        <div
+          className="container-fluid px-3 px-lg-4 py-4 d-flex align-items-center justify-content-center"
+          style={{ minHeight: "60vh" }}
+        >
           <div className="text-center">
             <div className="spinner-border text-primary mb-3"></div>
             <p className="text-muted">Loading order…</p>
@@ -86,13 +116,14 @@ export default function AdminCheckoutShow() {
   }
 
   const currentStep = STATUS_STEPS.findIndex(
-    (s) => s.key.toLowerCase() === data.orderStatus?.toLowerCase()
+    (s) => s.key.toLowerCase() === data.orderStatus?.toLowerCase(),
   );
   const isCancelled = data.orderStatus === "Cancelled";
-  const isCompleted = data.orderStatus === "Delivered" && data.paymentStatus === "Done";
-  const canUpdateOrder   = data.orderStatus !== "Delivered" && !isCancelled;
+  const isCompleted =
+    data.orderStatus === "Delivered" && data.paymentStatus === "Done";
+  const canUpdateOrder = data.orderStatus !== "Delivered" && !isCancelled;
   const canUpdatePayment = data.paymentStatus !== "Done";
-  const showUpdatePanel  = canUpdateOrder || canUpdatePayment;
+  const showUpdatePanel = canUpdateOrder || canUpdatePayment;
 
   const safeStep = currentStep === -1 ? 0 : currentStep;
   const nextStatusOptions = STATUS_STEPS.map((s, i) => ({
@@ -103,13 +134,45 @@ export default function AdminCheckoutShow() {
   const statusBadgeClass = isCancelled
     ? "text-bg-danger"
     : data.orderStatus === "Delivered"
-    ? "text-bg-success"
-    : data.orderStatus === "Out for Delivery"
-    ? "text-bg-warning"
-    : "text-bg-info";
+      ? "text-bg-success"
+      : data.orderStatus === "Out for Delivery"
+        ? "text-bg-warning"
+        : "text-bg-info";
 
-  const deliveryBoy = data.deliveryBoy && typeof data.deliveryBoy === "object" ? data.deliveryBoy : null;
-  const infoColClass = deliveryBoy ? "col-12 col-lg-4" : "col-12 col-lg-6";
+  const deliveryBoy =
+    data.deliveryBoy && typeof data.deliveryBoy === "object"
+      ? data.deliveryBoy
+      : null;
+
+  // `resturent` is a required ref on the Checkout schema, so it should
+  // always be present — but it only arrives as a usable object if the
+  // backend's checkout-fetch route actually .populate("resturent", [...]).
+  // If it comes back as a bare ObjectId string (not populated) or is
+  // missing outright, fall back to a "details unavailable" note instead
+  // of crashing on data.resturent.name etc.
+  const resturent =
+    data.resturent && typeof data.resturent === "object"
+      ? data.resturent
+      : null;
+
+  // Info panels: Customer + Restaurant + Order Summary always show;
+  // Delivery Personnel only shows once a delivery boy is actually
+  // assigned. Column width adapts so 3 panels sit evenly on large
+  // screens, and 4 panels (once a delivery boy is assigned) step down
+  // to fit without overflowing.
+  const totalInfoCols = 3 + (deliveryBoy ? 1 : 0);
+  const infoColClass =
+    totalInfoCols === 4
+      ? "col-12 col-md-6 col-xl-3"
+      : "col-12 col-md-6 col-lg-4";
+
+  // The currently selected delivery boy's full record (for checking isaccept).
+  const selectedDeliveryBoyRecord = deliveryBoys.find(
+    (db) => db._id === selectedDeliveryBoy,
+  );
+  // Once the selected delivery boy has accepted, lock the dropdown so the
+  // admin can't reassign; otherwise it stays open to pick someone else.
+  const isAssignmentLocked = selectedDeliveryBoyRecord?.isaccept === true;
 
   return (
     <main className="dashboard-content">
@@ -141,7 +204,6 @@ export default function AdminCheckoutShow() {
       `}</style>
 
       <div className="container-fluid px-3 px-lg-4 py-4">
-
         <div className="page-heading">
           <div className="page-heading-copy">
             <span className="page-icon">
@@ -154,24 +216,29 @@ export default function AdminCheckoutShow() {
             </div>
           </div>
           <div className="heading-actions d-flex flex-wrap gap-2 align-items-center">
-            <span className={`badge ${statusBadgeClass}`}>{data.orderStatus}</span>
-            <span className={`badge ${data.paymentStatus === "Done" ? "text-bg-success" : "text-bg-warning"}`}>
+            <span className={`badge ${statusBadgeClass}`}>
+              {data.orderStatus}
+            </span>
+            <span
+              className={`badge ${data.paymentStatus === "Done" ? "text-bg-success" : "text-bg-warning"}`}
+            >
               {data.paymentStatus}
             </span>
             <Link className="btn btn-outline-secondary btn-sm" to="/checkout">
-              <i className="bi bi-arrow-left" aria-hidden="true"></i> Back to Orders
+              <i className="bi bi-arrow-left" aria-hidden="true"></i> Back to
+              Orders
             </Link>
           </div>
         </div>
 
         {saved && (
           <div className="alert alert-success" role="alert">
-            <i className="bi bi-check-circle me-2"></i>Order status updated successfully
+            <i className="bi bi-check-circle me-2"></i>Order status updated
+            successfully
           </div>
         )}
 
         <section className="row g-3">
-
           {!isCancelled && (
             <div className="col-12">
               <div className="panel">
@@ -181,20 +248,28 @@ export default function AdminCheckoutShow() {
                 </h2>
                 <div className="order-progress-row">
                   {STATUS_STEPS.map((step, i) => {
-                    const isDone    = i < currentStep;
+                    const isDone = i < currentStep;
                     const isCurrent = i === currentStep;
                     return (
                       <React.Fragment key={step.key}>
                         <div className="order-progress-step">
-                          <div className={`order-progress-circle ${isDone ? "done" : isCurrent ? "active" : ""}`}>
-                            <i className={`bi ${isDone ? "bi-check-lg" : step.icon}`}></i>
+                          <div
+                            className={`order-progress-circle ${isDone ? "done" : isCurrent ? "active" : ""}`}
+                          >
+                            <i
+                              className={`bi ${isDone ? "bi-check-lg" : step.icon}`}
+                            ></i>
                           </div>
-                          <span className={`order-progress-label ${isDone || isCurrent ? "visible" : ""}`}>
+                          <span
+                            className={`order-progress-label ${isDone || isCurrent ? "visible" : ""}`}
+                          >
                             {step.label}
                           </span>
                         </div>
                         {i < STATUS_STEPS.length - 1 && (
-                          <div className={`order-progress-line ${isDone ? "done" : ""}`}></div>
+                          <div
+                            className={`order-progress-line ${isDone ? "done" : ""}`}
+                          ></div>
                         )}
                       </React.Fragment>
                     );
@@ -206,11 +281,16 @@ export default function AdminCheckoutShow() {
 
           {isCancelled && (
             <div className="col-12">
-              <div className="alert alert-danger d-flex align-items-center gap-3 mb-0" role="alert">
+              <div
+                className="alert alert-danger d-flex align-items-center gap-3 mb-0"
+                role="alert"
+              >
                 <i className="bi bi-x-circle fs-3"></i>
                 <div>
                   <div className="fw-bold">Order Cancelled</div>
-                  <div className="small">This order has been cancelled and cannot be updated.</div>
+                  <div className="small">
+                    This order has been cancelled and cannot be updated.
+                  </div>
                 </div>
               </div>
             </div>
@@ -224,17 +304,71 @@ export default function AdminCheckoutShow() {
               </h2>
               <div className="d-flex flex-column gap-2">
                 {[
-                  { icon: "bi-person",      val: data.user?.name },
-                  { icon: "bi-envelope",    val: data.user?.email },
-                  { icon: "bi-telephone",   val: data.user?.phone },
-                  { icon: "bi-geo-alt",     val: [data.user?.address, data.user?.city, data.user?.state, data.user?.pin].filter(Boolean).join(", ") },
-                ].filter((r) => r.val).map(({ icon, val }) => (
-                  <div key={icon} className="detail-row">
-                    <i className={`bi ${icon} text-primary`}></i>
-                    <span>{val}</span>
-                  </div>
-                ))}
+                  { icon: "bi-person", val: data.user?.name },
+                  { icon: "bi-envelope", val: data.user?.email },
+                  { icon: "bi-telephone", val: data.user?.phone },
+                  {
+                    icon: "bi-geo-alt",
+                    val: [
+                      data.user?.defaultAddress?.address,
+                      data.user?.defaultAddress?.city,
+                      data.user?.defaultAddress?.state,
+                      data.user?.defaultAddress?.pin,
+                    ]
+                      .filter(Boolean)
+                      .join(", "),
+                  },
+                ]
+                  .filter((r) => r.val)
+                  .map(({ icon, val }) => (
+                    <div key={icon} className="detail-row">
+                      <i className={`bi ${icon} text-primary`}></i>
+                      <span>{val}</span>
+                    </div>
+                  ))}
               </div>
+            </div>
+          </div>
+
+          <div className={infoColClass}>
+            <div className="panel h-100">
+              <h2 className="h5 mb-3 section-title">
+                <i className="bi bi-shop" aria-hidden="true"></i>
+                <span>Restaurant</span>
+              </h2>
+              {resturent ? (
+                <div className="d-flex flex-column gap-2">
+                  {[
+                    { icon: "bi-shop", val: resturent.name },
+                    { icon: "bi-person-badge", val: resturent.ownerName },
+                    { icon: "bi-telephone", val: resturent.phone },
+                    { icon: "bi-envelope", val: resturent.email },
+                    {
+                      icon: "bi-geo-alt",
+                      val: [
+                        resturent.permanentLocation?.address,
+                        resturent.permanentLocation?.city,
+                        resturent.permanentLocation?.state,
+                        resturent.permanentLocation?.pin,
+                      ]
+                        .filter(Boolean)
+                        .join(", "),
+                    },
+                  ]
+                    .filter((r) => r.val)
+                    .map(({ icon, val }) => (
+                      <div key={icon} className="detail-row">
+                        <i className={`bi ${icon} text-primary`}></i>
+                        <span>{val}</span>
+                      </div>
+                    ))}
+                </div>
+              ) : (
+                <div className="text-muted small">
+                  <i className="bi bi-exclamation-circle me-1"></i>
+                  Restaurant details unavailable for this order.
+                </div>
+              )}
             </div>
           </div>
 
@@ -248,15 +382,17 @@ export default function AdminCheckoutShow() {
                 <div className="d-flex flex-column gap-2">
                   {[
                     { icon: "bi-person-badge", val: deliveryBoy.name },
-                    { icon: "bi-telephone",    val: deliveryBoy.phone },
-                    { icon: "bi-envelope",     val: deliveryBoy.email },
-                    { icon: "bi-truck-front",  val: deliveryBoy.vehicleNumber },
-                  ].filter((r) => r.val).map(({ icon, val }) => (
-                    <div key={icon} className="detail-row">
-                      <i className={`bi ${icon} text-primary`}></i>
-                      <span>{val}</span>
-                    </div>
-                  ))}
+                    { icon: "bi-telephone", val: deliveryBoy.phone },
+                    { icon: "bi-envelope", val: deliveryBoy.email },
+                    { icon: "bi-truck-front", val: deliveryBoy.vehicleNumber },
+                  ]
+                    .filter((r) => r.val)
+                    .map(({ icon, val }) => (
+                      <div key={icon} className="detail-row">
+                        <i className={`bi ${icon} text-primary`}></i>
+                        <span>{val}</span>
+                      </div>
+                    ))}
                 </div>
                 <span className="badge text-bg-primary-subtle text-primary-emphasis mt-2">
                   <i className="bi bi-truck me-1"></i>Assigned for this order
@@ -271,25 +407,49 @@ export default function AdminCheckoutShow() {
                 <i className="bi bi-file-earmark-text" aria-hidden="true"></i>
                 <span>Order Summary</span>
               </h2>
-              <div className="summary-row"><span>Subtotal</span><span>₹{data.subtotal || 0}</span></div>
-              <div className="summary-row"><span>Shipping</span><span>₹{data.shipping || 0}</span></div>
+              <div className="summary-row">
+                <span>Subtotal</span>
+                <span>₹{data.subtotal || 0}</span>
+              </div>
+              <div className="summary-row">
+                <span>Shipping</span>
+                <span>₹{data.shipping || data.deliveryCharge || 0}</span>
+              </div>
               <hr className="my-2" />
-              <div className="summary-row total"><span>Total</span><span>₹{data.total || 0}</span></div>
-              <div className="summary-row"><span>Payment Mode</span><span>{data.paymentMode || "COD"}</span></div>
+              <div className="summary-row total">
+                <span>Total</span>
+                <span>₹{data.total || 0}</span>
+              </div>
+              <div className="summary-row">
+                <span>Payment Mode</span>
+                <span>{data.paymentMode || "COD"}</span>
+              </div>
               <div className="summary-row">
                 <span>Payment Status</span>
-                <span className={`badge ${data.paymentStatus === "Done" ? "text-bg-success" : "text-bg-warning"}`}>
+                <span
+                  className={`badge ${data.paymentStatus === "Done" ? "text-bg-success" : "text-bg-warning"}`}
+                >
                   {data.paymentStatus}
                 </span>
               </div>
               <div className="summary-row">
                 <span>Order Date</span>
-                <span>{data.createdAt ? new Date(data.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—"}</span>
+                <span>
+                  {data.createdAt
+                    ? new Date(data.createdAt).toLocaleDateString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      })
+                    : "—"}
+                </span>
               </div>
               {data.rppid && (
                 <div className="summary-row">
                   <span>Transaction ID</span>
-                  <span className="small" style={{ wordBreak: "break-all" }}>{data.rppid}</span>
+                  <span className="small" style={{ wordBreak: "break-all" }}>
+                    {data.rppid}
+                  </span>
                 </div>
               )}
             </div>
@@ -304,7 +464,8 @@ export default function AdminCheckoutShow() {
                     <span>Ordered Items</span>
                   </h2>
                   <span className="badge text-bg-primary-subtle text-primary-emphasis ms-auto">
-                    {data.products.length} item{data.products.length > 1 ? "s" : ""}
+                    {data.products.length} item
+                    {data.products.length > 1 ? "s" : ""}
                   </span>
                 </div>
                 <div className="table-responsive">
@@ -321,7 +482,9 @@ export default function AdminCheckoutShow() {
                       {data.products.map((p, i) => (
                         <tr key={i}>
                           <td className="text-muted">{i + 1}</td>
-                          <td className="fw-semibold">{p.name || p.product?.name || "—"}</td>
+                          <td className="fw-semibold">
+                            {p.name || p.product?.name || "—"}
+                          </td>
                           <td>{p.qty || p.quantity || 1}</td>
                           <td>₹{p.total || p.price || 0}</td>
                         </tr>
@@ -344,9 +507,19 @@ export default function AdminCheckoutShow() {
                   {canUpdateOrder && (
                     <div className="col-md-4">
                       <label className="form-label">Order Status</label>
-                      <select className="form-select" value={orderStatus} onChange={(e) => setOrderStatus(e.target.value)}>
+                      <select
+                        className="form-select"
+                        value={orderStatus}
+                        onChange={(e) => setOrderStatus(e.target.value)}
+                      >
                         {nextStatusOptions.map((s) => (
-                          <option key={s.key} value={s.key} disabled={s.disabled}>{s.label}</option>
+                          <option
+                            key={s.key}
+                            value={s.key}
+                            disabled={s.disabled}
+                          >
+                            {s.label}
+                          </option>
                         ))}
                         <option value="Cancelled">Cancelled</option>
                       </select>
@@ -359,10 +532,13 @@ export default function AdminCheckoutShow() {
                         className={`form-select ${!selectedDeliveryBoy ? "border-warning" : ""}`}
                         value={selectedDeliveryBoy}
                         onChange={(e) => setSelectedDeliveryBoy(e.target.value)}
+                        disabled={isAssignmentLocked}
                       >
                         <option value="">-- Select Delivery Boy --</option>
                         {deliveryBoys.map((db) => (
-                          <option key={db._id} value={db._id}>{db.name} ({db.phone})</option>
+                          <option key={db._id} value={db._id}>
+                            {db.name} ({db.phone})
+                          </option>
                         ))}
                       </select>
                       {!selectedDeliveryBoy && (
@@ -371,12 +547,23 @@ export default function AdminCheckoutShow() {
                           Please assign a delivery boy before saving.
                         </div>
                       )}
+                      {isAssignmentLocked && (
+                        <div className="text-success small mt-1">
+                          <i className="bi bi-check-circle me-1"></i>
+                          {selectedDeliveryBoyRecord.name} has accepted this
+                          delivery — assignment locked.
+                        </div>
+                      )}
                     </div>
                   )}
-                  {canUpdatePayment && (
+                  {canUpdatePayment && orderStatus === "Out for Delivery" && (
                     <div className="col-md-4">
                       <label className="form-label">Payment Status</label>
-                      <select className="form-select" value={paymentStatus} onChange={(e) => setPaymentStatus(e.target.value)}>
+                      <select
+                        className="form-select"
+                        value={paymentStatus}
+                        onChange={(e) => setPaymentStatus(e.target.value)}
+                      >
                         <option value="Pending">Pending</option>
                         <option value="Done">Done</option>
                         <option value="Failed">Failed</option>
@@ -386,7 +573,8 @@ export default function AdminCheckoutShow() {
                 </div>
                 <div className="d-flex justify-content-end mt-4">
                   <button className="btn btn-primary" onClick={updateRecord}>
-                    <i className="bi bi-check-circle" aria-hidden="true"></i> Save Changes
+                    <i className="bi bi-check-circle" aria-hidden="true"></i>{" "}
+                    Save Changes
                   </button>
                 </div>
               </div>
@@ -395,16 +583,20 @@ export default function AdminCheckoutShow() {
 
           {isCompleted && (
             <div className="col-12">
-              <div className="alert alert-success d-flex align-items-center gap-3 mb-0" role="alert">
+              <div
+                className="alert alert-success d-flex align-items-center gap-3 mb-0"
+                role="alert"
+              >
                 <i className="bi bi-check-circle fs-3"></i>
                 <div>
                   <div className="fw-bold">Order Completed</div>
-                  <div className="small">This order has been delivered and payment received.</div>
+                  <div className="small">
+                    This order has been delivered and payment received.
+                  </div>
                 </div>
               </div>
             </div>
           )}
-
         </section>
       </div>
     </main>

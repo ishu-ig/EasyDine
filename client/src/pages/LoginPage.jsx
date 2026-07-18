@@ -1,12 +1,124 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import HeroSection from '../Components/HeroSection'
+// import HeroSection from '../Components/HeroSection'
+
+const OTP_LENGTH = 6
+const RESEND_SECONDS = 30
 
 export default function LoginPage() {
     let navigate = useNavigate()
-    const [showPassword, setShowPassword] = useState(false);
+
+    // which login method is active
+    const [mode, setMode] = useState('password') // 'password' | 'otp'
+
+    return (
+        <>
+            {/* <HeroSection title="Login" /> */}
+
+            <div className="auth-page">
+                <div className="auth-wrap">
+
+                    {/* Logo / Brand Mark */}
+                    <div className="auth-header">
+                        <div className="auth-logo-mark">
+                            <i className="fa fa-utensils"></i>
+                        </div>
+                        <h2>Welcome back</h2>
+                        <p>Sign in to continue your food journey</p>
+                    </div>
+
+                    {/* Card */}
+                    <div className="auth-card">
+                        {/* Tab switcher */}
+                        <ModeSwitcher mode={mode} setMode={setMode} />
+
+                        {mode === 'password'
+                            ? <PasswordLogin navigate={navigate} />
+                            : <OtpLogin navigate={navigate} />
+                        }
+
+                        {/* Sign up link */}
+                        <p className="auth-footer-text">
+                            Don't have an account?{' '}
+                            <Link to="/signup">Sign up free</Link>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </>
+    )
+}
+
+/* ---------------------------------------------------------------- */
+/* Tab switcher                                                      */
+/* ---------------------------------------------------------------- */
+
+function ModeSwitcher({ mode, setMode }) {
+    const tabs = [
+        { key: 'password', label: 'Password', icon: 'fa-lock' },
+        { key: 'otp', label: 'Phone OTP', icon: 'fa-mobile-alt' }
+    ]
+    return (
+        <div className="auth-switcher">
+            {tabs.map(tab => {
+                const active = mode === tab.key
+                return (
+                    <button
+                        key={tab.key}
+                        type="button"
+                        onClick={() => setMode(tab.key)}
+                        className={active ? 'active' : ''}
+                    >
+                        <i className={`fa ${tab.icon}`}></i>
+                        {tab.label}
+                    </button>
+                )
+            })}
+        </div>
+    )
+}
+
+/* ---------------------------------------------------------------- */
+/* Shared bits                                                       */
+/* ---------------------------------------------------------------- */
+
+function ErrorBanner({ message }) {
+    if (!message) return null
+    return (
+        <div className="auth-banner auth-banner-error">
+            <i className="fa fa-exclamation-circle"></i>
+            {message}
+        </div>
+    )
+}
+
+function SuccessBanner({ message }) {
+    if (!message) return null
+    return (
+        <div className="auth-banner auth-banner-success">
+            <i className="fa fa-check-circle"></i>
+            {message}
+        </div>
+    )
+}
+
+function PrimaryButton({ children, ...props }) {
+    return (
+        <button {...props} className="auth-submit-btn">
+            {children}
+        </button>
+    )
+}
+
+/* ---------------------------------------------------------------- */
+/* Password login (username/email + password)                       */
+/* ---------------------------------------------------------------- */
+
+function PasswordLogin({ navigate }) {
+    const [showPassword, setShowPassword] = useState(false)
     let [data, setData] = useState({ username: "", password: "" })
-    let [errorMessage, setErrorMessage] = useState()
+    let [errorMessage, setErrorMessage] = useState("")
+    let [submitting, setSubmitting] = useState(false)
 
     function getInputData(e) {
         let { name, value } = e.target
@@ -16,6 +128,7 @@ export default function LoginPage() {
 
     async function postData(e) {
         e.preventDefault()
+        setSubmitting(true)
         try {
             let response = await fetch(`${process.env.REACT_APP_BACKEND_SERVER}/api/user/login`, {
                 method: "POST",
@@ -38,231 +151,292 @@ export default function LoginPage() {
                 setErrorMessage("Invalid username/email or password")
             }
         } catch (error) {
-            alert("Internal Server Error")
+            setErrorMessage("Internal Server Error. Please try again.")
+        } finally {
+            setSubmitting(false)
         }
     }
 
     return (
-        <>
-            {/* <HeroSection title="Login" /> */}
-
-            <div style={{
-                minHeight: '80vh',
-                background: 'linear-gradient(135deg, #FDF6EE 0%, #FFF8F3 100%)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '60px 16px'
-            }}>
-                <div style={{ width: '100%', maxWidth: '440px' }}>
-
-                    {/* Logo / Brand Mark */}
-                    <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-                        <div style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            width: '56px', height: '56px',
-                            background: '#C8400A',
-                            borderRadius: '16px',
-                            marginBottom: '16px',
-                            boxShadow: '0 8px 24px rgba(200,64,10,0.25)'
-                        }}>
-                            <i className="fa fa-utensils" style={{ color: '#fff', fontSize: '22px' }}></i>
-                        </div>
-                        <h2 style={{
-                            fontFamily: "'Playfair Display', serif",
-                            fontSize: '1.75rem',
-                            fontWeight: '700',
-                            color: '#1C1009',
-                            margin: '0 0 6px'
-                        }}>Welcome back</h2>
-                        <p style={{ color: '#7A6E65', fontSize: '0.9rem', margin: 0 }}>
-                            Sign in to continue your food journey
-                        </p>
-                    </div>
-
-                    {/* Card */}
-                    <div style={{
-                        background: '#FFFBF7',
-                        borderRadius: '20px',
-                        border: '1px solid rgba(200,64,10,0.12)',
-                        padding: '36px 32px',
-                        boxShadow: '0 8px 32px rgba(28,16,9,0.10)'
-                    }}>
-                        <form onSubmit={postData}>
-                            {/* Username */}
-                            <div style={{ marginBottom: '20px' }}>
-                                <label style={{ display: 'block', fontWeight: '600', fontSize: '0.85rem', color: '#1C1009', marginBottom: '8px', letterSpacing: '0.02em' }}>
-                                    Username or Email
-                                </label>
-                                <div style={{ position: 'relative' }}>
-                                    <span style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: '#C8400A', fontSize: '14px' }}>
-                                        <i className="fa fa-user"></i>
-                                    </span>
-                                    <input
-                                        type="text"
-                                        name="username"
-                                        onChange={getInputData}
-                                        placeholder="Enter your username or email"
-                                        style={{
-                                            width: '100%',
-                                            padding: '12px 14px 12px 40px',
-                                            border: `1.5px solid ${errorMessage ? '#E24B4A' : 'rgba(200,64,10,0.25)'}`,
-                                            borderRadius: '10px',
-                                            fontSize: '0.9rem',
-                                            background: '#fff',
-                                            color: '#1C1009',
-                                            outline: 'none',
-                                            transition: 'border-color 0.2s',
-                                            boxSizing: 'border-box'
-                                        }}
-                                        onFocus={e => e.target.style.borderColor = '#C8400A'}
-                                        onBlur={e => e.target.style.borderColor = errorMessage ? '#E24B4A' : 'rgba(200,64,10,0.25)'}
-                                    />
-                                </div>
-                            </div>
-
-                            {/* Password */}
-                            <div style={{ marginBottom: '20px' }}>
-                                <label style={{ display: 'block', fontWeight: '600', fontSize: '0.85rem', color: '#1C1009', marginBottom: '8px', letterSpacing: '0.02em' }}>
-                                    Password
-                                </label>
-                                <div style={{ position: 'relative' }}>
-                                    <span style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: '#C8400A', fontSize: '14px' }}>
-                                        <i className="fa fa-lock"></i>
-                                    </span>
-                                    <input
-                                        type={showPassword ? "text" : "password"}
-                                        name="password"
-                                        onChange={getInputData}
-                                        placeholder="Enter your password"
-                                        style={{
-                                            width: '100%',
-                                            padding: '12px 44px 12px 40px',
-                                            border: `1.5px solid ${errorMessage ? '#E24B4A' : 'rgba(200,64,10,0.25)'}`,
-                                            borderRadius: '10px',
-                                            fontSize: '0.9rem',
-                                            background: '#fff',
-                                            color: '#1C1009',
-                                            outline: 'none',
-                                            transition: 'border-color 0.2s',
-                                            boxSizing: 'border-box'
-                                        }}
-                                        onFocus={e => e.target.style.borderColor = '#C8400A'}
-                                        onBlur={e => e.target.style.borderColor = errorMessage ? '#E24B4A' : 'rgba(200,64,10,0.25)'}
-                                    />
-                                    <span
-                                        onClick={() => setShowPassword(!showPassword)}
-                                        style={{ position: 'absolute', right: '14px', top: '50%', transform: 'translateY(-50%)', cursor: 'pointer', color: '#7A6E65', fontSize: '14px' }}
-                                    >
-                                        <i className={`fa ${showPassword ? "fa-eye-slash" : "fa-eye"}`}></i>
-                                    </span>
-                                </div>
-                            </div>
-
-                            {/* Error */}
-                            {errorMessage && (
-                                <div style={{
-                                    background: '#FCEBEB',
-                                    border: '1px solid rgba(226,75,74,0.3)',
-                                    borderRadius: '10px',
-                                    padding: '12px 14px',
-                                    marginBottom: '16px',
-                                    color: '#A32D2D',
-                                    fontSize: '0.85rem',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '8px'
-                                }}>
-                                    <i className="fa fa-exclamation-circle"></i>
-                                    {errorMessage}
-                                </div>
-                            )}
-
-                            {/* Remember + Forgot */}
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-                                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.85rem', color: '#7A6E65' }}>
-                                    <input type="checkbox" style={{ accentColor: '#C8400A', width: '15px', height: '15px' }} />
-                                    Remember me
-                                </label>
-                                <Link to="/forgetPassword-1" style={{ color: '#C8400A', fontSize: '0.85rem', textDecoration: 'none', fontWeight: '500' }}>
-                                    Forgot password?
-                                </Link>
-                            </div>
-
-                            {/* Login Button */}
-                            <button type="submit" style={{
-                                width: '100%',
-                                padding: '13px',
-                                background: '#C8400A',
-                                color: '#fff',
-                                border: 'none',
-                                borderRadius: '50px',
-                                fontSize: '0.95rem',
-                                fontWeight: '700',
-                                fontFamily: "'DM Sans', sans-serif",
-                                cursor: 'pointer',
-                                transition: 'all 0.3s ease',
-                                letterSpacing: '0.02em',
-                                marginBottom: '20px'
-                            }}
-                                onMouseEnter={e => { e.target.style.background = '#1A1A2E'; e.target.style.transform = 'translateY(-2px)' }}
-                                onMouseLeave={e => { e.target.style.background = '#C8400A'; e.target.style.transform = 'translateY(0)' }}
-                            >
-                                Sign In
-                            </button>
-
-                            {/* Divider */}
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
-                                <div style={{ flex: 1, height: '1px', background: 'rgba(200,64,10,0.15)' }}></div>
-                                <span style={{ color: '#7A6E65', fontSize: '0.8rem' }}>or continue with</span>
-                                <div style={{ flex: 1, height: '1px', background: 'rgba(200,64,10,0.15)' }}></div>
-                            </div>
-
-                            {/* Social Buttons */}
-                            <div style={{ display: 'flex', gap: '12px', marginBottom: '24px' }}>
-                                {[
-                                    { icon: 'fab fa-google', label: 'Google' },
-                                    { icon: 'fab fa-facebook-f', label: 'Facebook' }
-                                ].map(({ icon, label }) => (
-                                    <button key={label} type="button" style={{
-                                        flex: 1,
-                                        padding: '11px',
-                                        background: '#fff',
-                                        border: '1.5px solid rgba(200,64,10,0.2)',
-                                        borderRadius: '10px',
-                                        fontSize: '0.85rem',
-                                        fontWeight: '600',
-                                        color: '#1C1009',
-                                        cursor: 'pointer',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        gap: '8px',
-                                        transition: 'all 0.2s',
-                                        fontFamily: "'DM Sans', sans-serif"
-                                    }}
-                                        onMouseEnter={e => { e.currentTarget.style.borderColor = '#C8400A'; e.currentTarget.style.background = '#FDF6EE' }}
-                                        onMouseLeave={e => { e.currentTarget.style.borderColor = 'rgba(200,64,10,0.2)'; e.currentTarget.style.background = '#fff' }}
-                                    >
-                                        <i className={icon} style={{ color: '#C8400A', fontSize: '14px' }}></i>
-                                        {label}
-                                    </button>
-                                ))}
-                            </div>
-
-                            {/* Sign up link */}
-                            <p style={{ textAlign: 'center', margin: 0, fontSize: '0.87rem', color: '#7A6E65' }}>
-                                Don't have an account?{' '}
-                                <Link to="/signup" style={{ color: '#C8400A', fontWeight: '600', textDecoration: 'none' }}>
-                                    Sign up free
-                                </Link>
-                            </p>
-                        </form>
-                    </div>
+        <form onSubmit={postData}>
+            {/* Username */}
+            <div className="auth-field">
+                <label className="auth-field-label">Username or Email</label>
+                <div className="auth-input-wrap">
+                    <span className="auth-input-icon"><i className="fa fa-user"></i></span>
+                    <input
+                        type="text"
+                        name="username"
+                        value={data.username}
+                        onChange={getInputData}
+                        style={{ paddingLeft: "40px" }}
+                        placeholder="Enter your username or email"
+                        className={`auth-input ${errorMessage ? ' has-error' : ''}`}
+                    />
                 </div>
             </div>
-        </>
+
+            {/* Password */}
+            <div className="auth-field">
+                <label className="auth-field-label">Password</label>
+                <div className="auth-input-wrap">
+                    <span className="auth-input-icon"><i className="fa fa-lock"></i></span>
+                    <input
+                        type={showPassword ? "text" : "password"}
+                        name="password"
+                        value={data.password}
+                        onChange={getInputData}
+                        placeholder="Enter your password"
+                        className={`auth-input with-toggle${errorMessage ? ' has-error' : ''}`}
+                    />
+                    <button
+                        type="button"
+                        className="auth-toggle-visibility"
+                        onClick={() => setShowPassword(!showPassword)}
+                    >
+                        <i className={`fa ${showPassword ? "fa-eye-slash" : "fa-eye"}`}></i>
+                    </button>
+                </div>
+            </div>
+
+            <ErrorBanner message={errorMessage} />
+
+            {/* Remember + Forgot */}
+            <div className="auth-row-between">
+                <label className="auth-remember">
+                    <input type="checkbox" />
+                    Remember me
+                </label>
+                <Link to="/forgetPassword" className="auth-forgot-link">
+                    Forgot password?
+                </Link>
+            </div>
+
+            <PrimaryButton type="submit" disabled={submitting} style={{ marginBottom: '20px' }}>
+                {submitting ? 'Signing in…' : 'Sign In'}
+            </PrimaryButton>
+
+            {/* Divider */}
+            <div className="auth-divider">
+                <div className="auth-divider-line"></div>
+                <span>or continue with</span>
+                <div className="auth-divider-line"></div>
+            </div>
+
+            {/* Social Buttons */}
+            <div className="auth-social-row">
+                {[
+                    { icon: 'fab fa-google', label: 'Google' },
+                    { icon: 'fab fa-facebook-f', label: 'Facebook' }
+                ].map(({ icon, label }) => (
+                    <button key={label} type="button" className="auth-social-btn">
+                        <i className={icon}></i>
+                        {label}
+                    </button>
+                ))}
+            </div>
+        </form>
+    )
+}
+
+/* ---------------------------------------------------------------- */
+/* Phone OTP login — phone + OTP shown together on one page          */
+/* ---------------------------------------------------------------- */
+
+function OtpLogin({ navigate }) {
+    const [otpSent, setOtpSent] = useState(false)
+    const [phone, setPhone] = useState('')
+    const [otpDigits, setOtpDigits] = useState(Array(OTP_LENGTH).fill(''))
+    const [errorMessage, setErrorMessage] = useState('')
+    const [infoMessage, setInfoMessage] = useState('')
+    const [sending, setSending] = useState(false)
+    const [verifying, setVerifying] = useState(false)
+    const [resendIn, setResendIn] = useState(0)
+    const inputsRef = useRef([])
+
+    useEffect(() => {
+        if (resendIn <= 0) return
+        const t = setInterval(() => setResendIn(s => s - 1), 1000)
+        return () => clearInterval(t)
+    }, [resendIn])
+
+    function isValidPhone(value) {
+        return /^[0-9]{10}$/.test(value)
+    }
+
+    async function sendOtp(e) {
+        if (e) e.preventDefault()
+        setErrorMessage('')
+        setInfoMessage('')
+        if (!isValidPhone(phone)) {
+            setErrorMessage('Enter a valid 10-digit phone number.')
+            return
+        }
+        setSending(true)
+        try {
+            let response = await fetch(`${process.env.REACT_APP_BACKEND_SERVER}/api/user/otpSend`, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ phone })
+            })
+            response = await response.json()
+            if (response.result === 'Done') {
+                setOtpSent(true)
+                setInfoMessage(`OTP sent to +91 ${phone}`)
+                setResendIn(RESEND_SECONDS)
+                setOtpDigits(Array(OTP_LENGTH).fill(''))
+                setTimeout(() => inputsRef.current[0]?.focus(), 50)
+            } else {
+                setErrorMessage(response.reason || 'Could not send OTP. Please try again.')
+            }
+        } catch (error) {
+            setErrorMessage('Internal Server Error. Please try again.')
+        } finally {
+            setSending(false)
+        }
+    }
+
+    function handlePhoneChange(e) {
+        setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))
+        setErrorMessage('')
+        // if user edits phone after an OTP was sent, reset OTP state
+        if (otpSent) {
+            setOtpSent(false)
+            setInfoMessage('')
+            setOtpDigits(Array(OTP_LENGTH).fill(''))
+            setResendIn(0)
+        }
+    }
+
+    function handleDigitChange(index, value) {
+        if (value && !/^[0-9]$/.test(value)) return
+        setErrorMessage('')
+        const next = [...otpDigits]
+        next[index] = value
+        setOtpDigits(next)
+        if (value && index < OTP_LENGTH - 1) {
+            inputsRef.current[index + 1]?.focus()
+        }
+    }
+
+    function handleDigitKeyDown(index, e) {
+        if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
+            inputsRef.current[index - 1]?.focus()
+        }
+    }
+
+    function handlePaste(e) {
+        const text = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, OTP_LENGTH)
+        if (!text) return
+        e.preventDefault()
+        const next = Array(OTP_LENGTH).fill('')
+        text.split('').forEach((d, i) => { next[i] = d })
+        setOtpDigits(next)
+        inputsRef.current[Math.min(text.length, OTP_LENGTH - 1)]?.focus()
+    }
+
+    async function verifyOtp(e) {
+        e.preventDefault()
+        const otp = otpDigits.join('')
+        if (otp.length !== OTP_LENGTH) {
+            setErrorMessage(`Enter the ${OTP_LENGTH}-digit code.`)
+            return
+        }
+        setErrorMessage('')
+        setVerifying(true)
+        try {
+            let response = await fetch(`${process.env.REACT_APP_BACKEND_SERVER}/api/user/validateOtp`, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ phone, otp })
+            })
+            response = await response.json()
+            if (response.result === 'Done') {
+                localStorage.setItem("login", true)
+                localStorage.setItem("name", response.data.name)
+                localStorage.setItem("userid", response.data._id)
+                localStorage.setItem("role", response.data.role)
+                localStorage.setItem("token", response.token)
+                if (response.data.address === "" || response.data.state === "" || response.data.pin === "" || response.data.phone === "" || response.data.name === "" || response.data.city === "")
+                    navigate("/profile")
+                else navigate("/")
+            } else {
+                setErrorMessage(response.reason || 'Invalid or expired OTP.')
+            }
+        } catch (error) {
+            setErrorMessage('Internal Server Error. Please try again.')
+        } finally {
+            setVerifying(false)
+        }
+    }
+
+    return (
+        <form onSubmit={otpSent ? verifyOtp : sendOtp}>
+            {/* Phone number - always visible */}
+            <div className="auth-field" style={{ marginBottom: otpSent ? '18px' : '20px' }}>
+                <label className="auth-field-label">Phone Number</label>
+                <div className="auth-input-wrap">
+                    <span className="auth-input-prefix">+91</span>
+                    <input
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        value={phone}
+                        onChange={handlePhoneChange}
+                        placeholder="10-digit mobile number"
+                        className={`auth-input with-prefix with-send-btn${errorMessage ? ' has-error' : ''}`}
+                    />
+                    {/* Inline send/resend button inside the field */}
+                    <button
+                        type="button"
+                        onClick={sendOtp}
+                        disabled={sending || (otpSent && resendIn > 0)}
+                        className="auth-inline-btn"
+                    >
+                        {sending
+                            ? 'Sending…'
+                            : otpSent
+                                ? (resendIn > 0 ? `Resend ${resendIn}s` : 'Resend')
+                                : 'Send OTP'}
+                    </button>
+                </div>
+            </div>
+
+            {/* OTP boxes - appear once sent, same page */}
+            {otpSent && (
+                <div className="auth-field" style={{ marginBottom: '18px' }}>
+                    <label className="auth-field-label">Enter OTP</label>
+                    <div className="auth-otp-row">
+                        {otpDigits.map((digit, i) => (
+                            <input
+                                key={i}
+                                ref={el => inputsRef.current[i] = el}
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={1}
+                                value={digit}
+                                onChange={e => handleDigitChange(i, e.target.value)}
+                                onKeyDown={e => handleDigitKeyDown(i, e)}
+                                onPaste={handlePaste}
+                                className={`auth-otp-digit${errorMessage ? ' has-error' : ''}`}
+                            />
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            <ErrorBanner message={errorMessage} />
+            <SuccessBanner message={!errorMessage ? infoMessage : ''} />
+
+            {otpSent ? (
+                <PrimaryButton type="submit" disabled={verifying}>
+                    {verifying ? 'Verifying…' : 'Verify & Sign In'}
+                </PrimaryButton>
+            ) : (
+                <p className="auth-otp-hint">
+                    We'll text a {OTP_LENGTH}-digit code to verify it's you.
+                </p>
+            )}
+        </form>
     )
 }

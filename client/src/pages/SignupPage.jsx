@@ -39,7 +39,7 @@ export default function SignupPage() {
                     if (response.result === "Done") navigate("/login")
                     else {
                         setShow(true)
-                        setErrorMessage(old => ({ ...old, "username": response.reason?.username ?? "", "email": response.reason?.email ?? "" }))
+                        setErrorMessage(old => ({ ...old, "username": response.reason?.username ?? "", "email": response.reason?.email ?? "","phone":response.reason?.phone }))
                     }
                 } catch (error) {
                     alert("Internal Server Error")
@@ -170,7 +170,7 @@ export default function SignupPage() {
                                     <label style={labelStyle}>Contact Number</label>
                                     <div style={{ position: 'relative' }}>
                                         <span style={iconWrap}><i className="fa fa-phone"></i></span>
-                                        <input type="number" name="phone" placeholder="Phone number" onChange={getInputData}
+                                        <input type="tel" name="phone" pattern="[0-9]{10}" maxLength={10} placeholder="Phone number" onChange={getInputData}
                                             style={inputStyle(errorMessage.phone)}
                                             onFocus={e => e.target.style.borderColor = '#C8400A'}
                                             onBlur={e => e.target.style.borderColor = show && errorMessage.phone ? '#E24B4A' : 'rgba(200,64,10,0.22)'}

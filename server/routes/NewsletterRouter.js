@@ -6,10 +6,10 @@ const { createRecord,
     getSingleRecord,
     deleteRecord,
 } = require("../controllers/NewsletterController")
-const { verifyAdmin, verifyBoth } = require("../middleware/authorization")
+const { verifyAdmin, verifyBuyer } = require("../middleware/authorization")
 
 
-NewsletterRouter.post("", verifyBoth, createRecord)
+NewsletterRouter.post("", verifyBuyer, createRecord)
 NewsletterRouter.get("", verifyAdmin, getRecord)
 NewsletterRouter.get("/:_id", verifyAdmin, getSingleRecord)
 NewsletterRouter.put("/:_id", verifyAdmin, updateRecord)

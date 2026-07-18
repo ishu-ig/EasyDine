@@ -21,28 +21,80 @@ function applyTheme(theme) {
   localStorage.setItem(THEME_KEY, theme);
 }
 
-export default function Navbar({ toggleSidebar }) {
-  const navigate = useNavigate();                        // ✅ was missing
-    const [data, setData] = useState(null);
-  
-    useEffect(() => {
-      (async () => {
-        try {
-          let response = await fetch(
-            `${process.env.REACT_APP_BACKEND_SERVER}/api/user/${localStorage.getItem("userid")}`,
-            { headers: { Authorization: localStorage.getItem("token") } }
-          );
-          response = await response.json();
-          if (response.data) setData(response.data);
-          else navigate("/login");
-        } catch {
-          navigate("/login");
-        }
-      })();
-    }, [navigate]);
- 
+// FIX: There are exactly three roles in this system:
+//   "Admin"       -> lives in /api/user
+//   "Super Admin" -> lives in /api/user
+//   "DeliveryBoy" -> lives in /api/user
+//   "resturent"   -> lives in /api/resturent (its own collection)
+// Previously this fetched `/api/${role}/${id}` using the raw stored role
+// ("Admin", "DeliveryBoy", etc.) directly as the path segment, which only
+// ever matched the accidental case of "resturent". Every other role hit a
+// route that doesn't exist, got no `data` back, and fell into the
+// `else navigate("/login")` branch — bouncing the user straight back to
+// login right after a successful sign-in.
+function apiPathForRole(role) {
+  switch (role) {
+    case "Admin":
+      return "user";
+    case "DeliveryBoy":
+      return "deliveryBoy";
 
-  // Apply saved / preferred theme on first render
+    case "resturent":
+      return "resturent";
+
+    default:
+      return null;
+  }
+}
+
+export default function Navbar({ toggleSidebar }) {
+  const navigate = useNavigate();
+  const [data, setData] = useState(null);
+
+  useEffect(() => {
+  (async () => {
+    try {
+      const role = localStorage.getItem("role");
+      const userId = localStorage.getItem("userid");
+      const token = localStorage.getItem("token");
+
+      if (!role || !userId || !token) {
+        navigate("/login");
+        return;
+      }
+
+      const apiPath = apiPathForRole(role);
+
+      if (!apiPath) {
+        console.error("Invalid role:", role);
+        localStorage.clear();
+        navigate("/login");
+        return;
+      }
+
+      const response = await fetch(
+        `${process.env.REACT_APP_BACKEND_SERVER}/api/${apiPath}/${userId}`,
+        {
+          headers: {
+            Authorization: token,
+          },
+        }
+      );
+
+      const result = await response.json();
+
+      if (response.ok && result.result === "Done" && result.data) {
+        setData(result.data);
+      } else {
+        navigate("/login");
+      }
+    } catch (error) {
+      console.error("Navbar profile fetch error:", error);
+      navigate("/login");
+    }
+  })();
+}, [navigate]);
+
   useEffect(() => {
     applyTheme(getPreferredTheme());
   }, []);
@@ -61,7 +113,6 @@ export default function Navbar({ toggleSidebar }) {
     <nav className="navbar admin-navbar navbar-expand bg-white">
       <div className="container-fluid px-3 px-lg-4">
 
-        {/* Hamburger — calls toggleSidebar from App */}
         <button
           className="sidebar-toggle"
           type="button"
@@ -83,7 +134,6 @@ export default function Navbar({ toggleSidebar }) {
 
         <div className="navbar-actions ms-auto">
 
-          {/* Theme toggle — handled entirely in React, no data-theme-toggle attr needed */}
           <button
             className="icon-button theme-toggle"
             type="button"
@@ -94,7 +144,6 @@ export default function Navbar({ toggleSidebar }) {
             <ThemeIcon />
           </button>
 
-          {/* Notifications */}
           <div className="dropdown">
             <button
               className="icon-button"
@@ -117,7 +166,6 @@ export default function Navbar({ toggleSidebar }) {
             </div>
           </div>
 
-          {/* Profile */}
           <div className="dropdown">
             <button
               className="profile-button dropdown-toggle"
@@ -127,11 +175,7 @@ export default function Navbar({ toggleSidebar }) {
             >
               <img
                 className="avatar-img avatar-sm"
-                src={
-                        data?.pic
-                            ? `${data.pic}`
-                            : "https://i.pravatar.cc/100"
-                    }
+                src={data?.pic ? `${data.pic}` : "https://i.pravatar.cc/100"}
                 alt="Admin"
               />
               <span className="profile-name d-none d-sm-inline">
@@ -139,7 +183,9 @@ export default function Navbar({ toggleSidebar }) {
               </span>
             </button>
             <ul className="dropdown-menu dropdown-menu-end">
-              <li><Link className="dropdown-item" to="/profile">Profile</Link></li>
+              {/* FIX: added leading slash so this resolves from root, not
+                  relative to whatever page you're currently on */}
+              <li><Link className="dropdown-item" to={`/${localStorage.getItem("role")}/${localStorage.getItem("userid")}/profile`}>Profile</Link></li>
               <li><Link className="dropdown-item" to="/settings">Account settings</Link></li>
               <li><hr className="dropdown-divider" /></li>
               <li>
@@ -159,14 +205,12 @@ export default function Navbar({ toggleSidebar }) {
   );
 }
 
-// Reads the current theme from <html> and renders the correct icon
 function ThemeIcon() {
   const [theme, setTheme] = React.useState(
     () => document.documentElement.getAttribute("data-theme") || "light"
   );
 
   useEffect(() => {
-    // Watch for external changes (e.g. main.js or system preference)
     const observer = new MutationObserver(() => {
       setTheme(document.documentElement.getAttribute("data-theme") || "light");
     });

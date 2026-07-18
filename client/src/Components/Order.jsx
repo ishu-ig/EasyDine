@@ -30,7 +30,28 @@ const S = {
     fontSize: '2rem', fontWeight: 900,
     color: C.dark, marginBottom: 6,
   },
-  pageSub: { fontSize: '0.88rem', color: C.gray, marginBottom: 36 },
+  pageSub: { fontSize: '0.88rem', color: C.gray, marginBottom: 20 },
+  filterBar: {
+    display: 'flex', flexWrap: 'wrap', alignItems: 'center',
+    gap: 10, marginBottom: 28,
+  },
+  filterGroup: {
+    display: 'flex', flexWrap: 'wrap', gap: 8,
+  },
+  filterPill: (active) => ({
+    display: 'inline-flex', alignItems: 'center', gap: 6,
+    padding: '8px 18px', borderRadius: 50,
+    border: `1.5px solid ${active ? C.primary : C.border}`,
+    background: active ? C.primary : '#fff',
+    color: active ? '#fff' : C.gray,
+    fontWeight: 700, fontSize: '0.8rem',
+    cursor: 'pointer', transition: C.transition,
+    boxShadow: active ? '0 4px 14px rgba(200,64,10,0.25)' : 'none',
+  }),
+  filterDivider: {
+    width: 1, alignSelf: 'stretch', minHeight: 24,
+    background: C.border,
+  },
   card: {
     background: '#fff',
     borderRadius: C.radius,
@@ -240,6 +261,45 @@ function canCancelBooking(item, cancelStatus) {
   return { eligible: true, windowOpen };
 }
 
+// ── Order status filter buckets ───────────────────────────────────────────────
+// "pending" = anything not yet delivered and not cancelled (Ordered, Packed,
+// Shipped, Out for Delivery, ...) — i.e. still in flight.
+function matchesOrderStatusFilter(item, filter) {
+  if (filter === 'all') return true;
+  if (filter === 'delivered') return item?.orderStatus === 'Delivered';
+  if (filter === 'cancelled') return item?.orderStatus === 'Cancelled';
+  if (filter === 'pending') {
+    return item?.orderStatus !== 'Delivered' && item?.orderStatus !== 'Cancelled';
+  }
+  return true;
+}
+
+// ── Booking status filter buckets ─────────────────────────────────────────────
+function matchesBookingStatusFilter(item, filter) {
+  if (filter === 'all') return true;
+  if (filter === 'confirmed') return item?.bookingStatus === 'true';
+  if (filter === 'cancelled') return item?.bookingStatus === 'false';
+  return true;
+}
+
+// ── Booking date filter buckets ───────────────────────────────────────────────
+// item.date is stored as a plain date string (see the "Date" chip below), so
+// compare calendar days rather than exact timestamps.
+function startOfDay(d) {
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  return x;
+}
+function matchesBookingDateFilter(item, filter) {
+  if (filter === 'all') return true;
+  if (!item?.date) return false;
+  const bookingDay = startOfDay(item.date).getTime();
+  const today = startOfDay(new Date()).getTime();
+  if (filter === 'today') return bookingDay === today;
+  if (filter === 'upcoming') return bookingDay > today;
+  return true;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function Order({ title, data = [] }) {
@@ -248,6 +308,13 @@ export default function Order({ title, data = [] }) {
   const [cancelStatus, setCancelStatus] = useState({});
   const ResturentStateData = useSelector(state => state.ResturentStateData);
   const isOrder = title === 'Order';
+
+  // Status filter: for orders → all/pending/delivered/cancelled.
+  // For bookings → all/confirmed/cancelled.
+  const [statusFilter, setStatusFilter] = useState('all');
+  // Date filter: bookings only → all/today/upcoming. Defaults to "today"
+  // since that's what most people land on this page looking for.
+  const [dateFilter, setDateFilter] = useState(isOrder ? 'all' : 'today');
 
   // Compute 5-hour cancellation window for each booking
   useEffect(() => {
@@ -289,6 +356,22 @@ export default function Order({ title, data = [] }) {
     ? item?.orderStatus !== 'Cancelled'
     : item?.bookingStatus === 'true';
 
+  const filteredData = Array.isArray(data)
+    ? data.filter(item => (
+      isOrder
+        ? matchesOrderStatusFilter(item, statusFilter)
+        : matchesBookingStatusFilter(item, statusFilter) &&
+          matchesBookingDateFilter(item, dateFilter)
+    ))
+    : [];
+
+  // "Filtered" for messaging purposes means the filters actually narrowed
+  // something down — not just that a filter happens to be set to its
+  // (non-"all") default, like bookings defaulting to "Today".
+  const hasAnyData = data.length > 0;
+  const isNarrowed = hasAnyData && filteredData.length !== data.length;
+  const isFiltered = isNarrowed;
+
   return (
     <>
       <style>{`
@@ -297,13 +380,134 @@ export default function Order({ title, data = [] }) {
         .ord-cancel:hover{ background: rgba(239,68,68,0.12) !important; border-color: #ef4444 !important; }
         .ord-view:hover  { background: rgba(200,64,10,0.13) !important; }
         .ord-shop:hover  { background: var(--accent) !important; transform: translateY(-2px); box-shadow: 0 8px 28px rgba(28,16,9,0.2) !important; }
+        .ord-filter:hover:not([data-active="true"]) { border-color: var(--primary) !important; color: var(--primary) !important; }
+
+        /* ── Mobile filter bar redesign ──
+           Below 576px, stack each filter group on its own line and turn
+           each group into a horizontally-scrollable pill strip instead of
+           letting pills wrap awkwardly across multiple rows. */
+        @media (max-width: 575.98px) {
+          .ord-filter-bar {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 14px;
+            margin-bottom: 22px;
+          }
+          .ord-filter-divider {
+            display: none;
+          }
+          .ord-filter-group-wrap {
+            position: relative;
+          }
+          .ord-filter-group-label {
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: var(--gray);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            margin-bottom: 6px;
+            display: block;
+          }
+          .ord-filter-group {
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+            margin: 0 -16px;
+            padding: 0 16px 4px;
+            scroll-snap-type: x proximity;
+          }
+          .ord-filter-group::-webkit-scrollbar {
+            display: none;
+          }
+          .ord-filter-group button {
+            flex: 0 0 auto;
+            white-space: nowrap;
+            scroll-snap-align: start;
+          }
+          /* Edge fade to hint the row scrolls */
+          .ord-filter-group-wrap::after {
+            content: '';
+            position: absolute;
+            top: 22px; right: 0; bottom: 4px;
+            width: 28px;
+            background: linear-gradient(90deg, transparent, var(--light));
+            pointer-events: none;
+          }
+        }
+
+        /* ── Mobile card footer redesign ──
+           Below 576px, the footer used to let paymentInfo / total / buttons
+           wrap freely, which put "Total Amount" and "View Details" in
+           unpredictable positions relative to Payment Mode/Status. Stack
+           everything into clean, full-width rows instead. */
+        @media (max-width: 575.98px) {
+          .ord-footer {
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 16px !important;
+            padding: 16px 18px !important;
+          }
+
+          /* Payment Mode + Payment Status side by side, evenly spaced */
+          .ord-payment-info {
+            width: 100%;
+            justify-content: space-between !important;
+            gap: 12px !important;
+          }
+          .ord-payment-info > div {
+            flex: 1 1 0;
+          }
+
+          /* Total on the left, buttons on the right, same row */
+          .ord-total-actions {
+            width: 100%;
+            justify-content: space-between !important;
+            align-items: center !important;
+            flex-wrap: nowrap !important;
+            gap: 12px !important;
+          }
+          .ord-total-block {
+            text-align: left !important;
+            flex-shrink: 0;
+          }
+
+          /* Buttons stack full-width below if there isn't room, but try to
+             stay inline first; each button grows evenly */
+          .ord-btn-row {
+            flex: 1 1 auto;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+          }
+          .ord-btn-row button,
+          .ord-btn-row a {
+            flex: 1 1 auto;
+            justify-content: center;
+            text-align: center;
+          }
+        }
+
+        /* Extra-narrow phones: buttons drop to their own full-width row
+           below the total, so nothing gets squeezed. */
+        @media (max-width: 380px) {
+          .ord-total-actions {
+            flex-wrap: wrap !important;
+          }
+          .ord-btn-row {
+            width: 100%;
+          }
+          .ord-btn-row button,
+          .ord-btn-row a {
+            flex: 1 1 0;
+          }
+        }
       `}</style>
 
       <div style={S.page}>
         <div className="container-xxl">
 
           {/* Page heading */}
-          <div className="mb-4">
+          <div className="mb-2">
             <h1 style={S.pageTitle}>
               <i
                 className={`fa ${isOrder ? 'fa-shopping-bag' : 'fa-calendar-check'} me-3`}
@@ -312,13 +516,91 @@ export default function Order({ title, data = [] }) {
               {isOrder ? 'Your Orders' : 'Your Bookings'}
             </h1>
             <p style={S.pageSub}>
-              {isOrder
-                ? `${data.length} order${data.length !== 1 ? 's' : ''} placed`
-                : `${data.length} booking${data.length !== 1 ? 's' : ''} made`}
+              {isFiltered
+                ? `${filteredData.length} of ${data.length} ${isOrder ? 'order' : 'booking'}${data.length !== 1 ? 's' : ''} shown`
+                : isOrder
+                  ? `${data.length} order${data.length !== 1 ? 's' : ''} placed`
+                  : `${data.length} booking${data.length !== 1 ? 's' : ''} made`}
             </p>
           </div>
 
-          {Array.isArray(data) && data.length ? data.map(item => (
+          {/* ── Filter bar ── */}
+          <div style={S.filterBar} className="ord-filter-bar">
+            {isOrder ? (
+              <div className="ord-filter-group-wrap">
+                <div style={S.filterGroup} className="ord-filter-group" role="group" aria-label="Filter orders by status">
+                  {[
+                    { key: 'all', label: 'All', icon: 'fa-layer-group' },
+                    { key: 'pending', label: 'In Progress', icon: 'fa-truck' },
+                    { key: 'delivered', label: 'Delivered', icon: 'fa-check-circle' },
+                    { key: 'cancelled', label: 'Cancelled', icon: 'fa-ban' },
+                  ].map(({ key, label, icon }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className="ord-filter"
+                      data-active={statusFilter === key}
+                      style={S.filterPill(statusFilter === key)}
+                      onClick={() => setStatusFilter(key)}
+                    >
+                      <i className={`fa ${icon}`} style={{ fontSize: '0.75rem' }}></i>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="ord-filter-group-wrap">
+                  <div style={S.filterGroup} className="ord-filter-group" role="group" aria-label="Filter bookings by status">
+                    {[
+                      { key: 'all', label: 'All', icon: 'fa-layer-group' },
+                      { key: 'confirmed', label: 'Confirmed', icon: 'fa-check-circle' },
+                      { key: 'cancelled', label: 'Cancelled', icon: 'fa-ban' },
+                    ].map(({ key, label, icon }) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className="ord-filter"
+                        data-active={statusFilter === key}
+                        style={S.filterPill(statusFilter === key)}
+                        onClick={() => setStatusFilter(key)}
+                      >
+                        <i className={`fa ${icon}`} style={{ fontSize: '0.75rem' }}></i>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={S.filterDivider} className="ord-filter-divider"></div>
+
+                <div className="ord-filter-group-wrap">
+                  <div style={S.filterGroup} className="ord-filter-group" role="group" aria-label="Filter bookings by date">
+                    {[
+                      { key: 'all', label: 'All Dates', icon: 'fa-calendar' },
+                      { key: 'today', label: 'Today', icon: 'fa-calendar-day' },
+                      { key: 'upcoming', label: 'Upcoming', icon: 'fa-calendar-plus' },
+                    ].map(({ key, label, icon }) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className="ord-filter"
+                        data-active={dateFilter === key}
+                        style={S.filterPill(dateFilter === key)}
+                        onClick={() => setDateFilter(key)}
+                      >
+                        <i className={`fa ${icon}`} style={{ fontSize: '0.75rem' }}></i>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {filteredData.length ? filteredData.map(item => (
             <div key={item?._id} style={S.card} className="ord-card">
 
               {/* ── Card Header ── */}
@@ -344,25 +626,20 @@ export default function Order({ title, data = [] }) {
               {/* ── Card Body ── */}
               <div style={S.cardBody}>
                 {isOrder ? (
-                  item?.products?.map(prod => (
-                    <div key={prod._id} style={S.itemRow}>
-                      <div style={{ flex: '1 1 180px' }}>
-                        <div style={S.itemName}>{prod.product.name}</div>
-                        <div style={S.itemMeta}>
-                          <span style={S.itemBadge('orange')}>
-                            <i className="fa fa-times" style={{ fontSize: '0.65rem' }}></i>
-                            {prod.qty} qty
-                          </span>
+                  item?.products?.map(prod => {
+                    const unitPrice = prod?.product?.finalPrice ?? prod?.finalPrice ?? 0;
+                    const lineTotal = prod?.total ?? (prod?.qty * unitPrice);
+                    return (
+                      <div key={prod._id} style={S.itemRow}>
+                        <div style={{ flex: '1 1 180px' }}>
+                          <div style={S.itemName}>{prod.qty} x {prod?.product?.name || 'Item'}</div>
+                        </div>
+                        <div style={S.itemTotal}>
+                          {prod.qty} x ₹{lineTotal}
                         </div>
                       </div>
-                      <div style={{ textAlign: 'right' }}>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--gray)', marginBottom: 3 }}>
-                          ₹{prod.product.finalPrice} × {prod.qty}
-                        </div>
-                        <div style={S.itemTotal}>₹{prod.total}</div>
-                      </div>
-                    </div>
-                  ))
+                    );
+                  })
                 ) : (
                   <div style={S.bookingRow}>
                     <div style={S.bookingChip}>
@@ -398,10 +675,10 @@ export default function Order({ title, data = [] }) {
               </div>
 
               {/* ── Card Footer ── */}
-              <div style={S.cardFooter}>
+              <div style={S.cardFooter} className="ord-footer">
 
                 {/* Payment info */}
-                <div style={S.paymentInfo}>
+                <div style={S.paymentInfo} className="ord-payment-info">
                   <div>
                     <div style={S.payLabel}>Payment Mode</div>
                     <div style={S.payValue}>
@@ -425,13 +702,13 @@ export default function Order({ title, data = [] }) {
                 </div>
 
                 {/* Total + Actions */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-                  <div style={{ textAlign: 'right' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }} className="ord-total-actions">
+                  <div style={{ textAlign: 'right' }} className="ord-total-block">
                     <div style={S.totalLabel}>Total Amount</div>
                     <div style={S.totalAmt}>₹{item?.total}</div>
                   </div>
 
-                  <div style={S.btnRow}>
+                  <div style={S.btnRow} className="ord-btn-row">
 
                     {/* ── ORDER cancel logic ── */}
                     {isOrder ? (
@@ -508,16 +785,34 @@ export default function Order({ title, data = [] }) {
           )) : (
             <div style={S.empty}>
               <i className={`fa ${isOrder ? 'fa-shopping-bag' : 'fa-calendar-times'}`} style={S.emptyIcon}></i>
-              <div style={S.emptyTitle}>No {isOrder ? 'Orders' : 'Bookings'} Yet</div>
+              <div style={S.emptyTitle}>
+                {isFiltered
+                  ? `No ${isOrder ? 'Orders' : 'Bookings'} Match This Filter`
+                  : `No ${isOrder ? 'Orders' : 'Bookings'} Yet`}
+              </div>
               <p style={S.emptyText}>
-                {isOrder
-                  ? "You haven't placed any orders. Explore our menu and find something delicious!"
-                  : "You haven't made any restaurant bookings. Reserve your table today!"}
+                {isFiltered
+                  ? 'Try a different filter to see more results.'
+                  : isOrder
+                    ? "You haven't placed any orders. Explore our menu and find something delicious!"
+                    : "You haven't made any restaurant bookings. Reserve your table today!"}
               </p>
-              <Link to={isOrder ? '/product' : '/resturent'} style={S.shopBtn} className="ord-shop">
-                <i className={`fa ${isOrder ? 'fa-utensils' : 'fa-store'}`}></i>
-                {isOrder ? 'Browse Menu' : 'Find Restaurants'}
-              </Link>
+              {isFiltered ? (
+                <button
+                  type="button"
+                  className="ord-shop"
+                  style={{ ...S.shopBtn, border: 'none', cursor: 'pointer' }}
+                  onClick={() => { setStatusFilter('all'); setDateFilter('all'); }}
+                >
+                  <i className="fa fa-rotate-left"></i>
+                  Clear Filters
+                </button>
+              ) : (
+                <Link to={isOrder ? '/product' : '/resturent'} style={S.shopBtn} className="ord-shop">
+                  <i className={`fa ${isOrder ? 'fa-utensils' : 'fa-store'}`}></i>
+                  {isOrder ? 'Browse Menu' : 'Find Restaurants'}
+                </Link>
+              )}
             </div>
           )}
 

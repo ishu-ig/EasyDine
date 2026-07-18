@@ -19,7 +19,42 @@ const C = {
   },
 };
 
-const COL_NORMAL = '76px 1.8fr 1.2fr 1.4fr 80px 120px 80px 52px';
+const COL_NORMAL = '76px 1.8fr 1fr 90px 70px 120px 100px 52px';
+
+// ── Variant price helper ─────────────────────────────────────────────────
+// Products now carry price/finalPrice per-variant (Half/Full) rather than
+// as a flat field on the product. Each cart line stores which variant was
+// selected, so look the matching variant up on the populated product to
+// get its current finalPrice.
+//
+// Fallback: if the variant can't be matched (product not re-saved since
+// the variants migration, name mismatch, unpopulated product, etc.), derive
+// a per-unit price from the cart line's own stored `total`/`qty` instead of
+// showing 0 — the total was correct at add-to-cart time even if we can't
+// re-look-up the live variant price right now.
+function getVariantPrice(item) {
+  const variant = item.product?.variants?.find((v) => v.name === item.variant);
+  if (variant?.finalPrice != null) return variant.finalPrice;
+  if (item.total != null && item.qty) return Math.round(item.total / item.qty);
+  return 0;
+}
+
+// Original (pre-discount) per-unit price for the selected variant, shown
+// struck through next to the final price — same pattern as the product
+// detail page. Returns null when there's no discount to show (base price
+// equals final price, or the variant can't be resolved), so callers can
+// skip rendering it.
+function getVariantBasePrice(item) {
+  const variant = item.product?.variants?.find((v) => v.name === item.variant);
+  if (variant?.price == null) return null;
+  if (variant.price === variant.finalPrice) return null;
+  return variant.price;
+}
+
+// Discount is a single shared value on the product (not per-variant).
+function getDiscount(item) {
+  return item.product?.discount ?? 0;
+}
 
 export default function Cart({ title, data }) {
   const [cart, setCart]                     = useState([]);
@@ -32,26 +67,44 @@ export default function Cart({ title, data }) {
   const dispatch      = useDispatch();
   const navigate      = useNavigate();
 
+  // Address now lives in the Address collection (with a per-address
+  // isDefault flag) rather than as flat fields on the User document, so
+  // checkout eligibility is decided by whether a default address exists.
   async function placeOrder() {
-    let res = await fetch(
-      `${process.env.REACT_APP_BACKEND_SERVER}/api/user/${localStorage.getItem('userid')}`,
-      { method: 'GET', headers: { 'content-type': 'application/json', authorization: localStorage.getItem('token') } }
+    let addrRes = await fetch(
+      `${process.env.REACT_APP_BACKEND_SERVER}/api/address/user/${localStorage.getItem('userid')}`,
+      { headers: { authorization: localStorage.getItem('token') } }
     );
-    res = await res.json();
-    if (!res.data.address || !res.data.state || !res.data.city || !res.data.pin) {
-      navigate('/update-profile');
-    } else {
-      const order = {
-        user: localStorage.getItem('userid'),
-        orderStatus: 'Order is Placed', paymentMode: mode,
-        paymentStatus: 'Pending', subtotal, deliveryCharge, total,
-        date: new Date(), products: [...cart],
-      };
-      dispatch(createCheckout(order));
-      cart.forEach((item) => dispatch(deleteCart({ _id: item._id })));
-      setCart([]);
-      mode === 'COD' ? navigate('/confirmation') : navigate('/payment/checkout/-1');
+    addrRes = await addrRes.json();
+    const defaultAddress = (addrRes.data || []).find((a) => a.isDefault);
+
+    if (!defaultAddress) {
+      navigate('/addresses');
+      return;
     }
+
+    // All items in a cart share one restaurant (enforced at add-to-cart
+    // time) — Checkout.resturent is required, so pull the id off the first
+    // line's product. Handles both a populated resturent object ({_id,
+    // name, ...}) and a bare ObjectId string, depending on how the cart
+    // was fetched/populated.
+    const resturentId = cart[0]?.product?.resturent?._id ?? cart[0]?.product?.resturent;
+    if (!resturentId) {
+      alert("Couldn't determine the restaurant for this order. Please try again.");
+      return;
+    }
+
+    const order = {
+      user: localStorage.getItem('userid'),
+      resturent: resturentId,
+      orderStatus: 'Order is Placed', paymentMode: mode,
+      paymentStatus: 'Pending', subtotal, deliveryCharge, total,
+      date: new Date(), products: [...cart],
+    };
+    dispatch(createCheckout(order));
+    cart.forEach((item) => dispatch(deleteCart({ _id: item._id })));
+    setCart([]);
+    mode === 'COD' ? navigate('/confirmation') : navigate('/payment/checkout/-1');
   }
 
   function deleteRecord(_id) {
@@ -62,9 +115,10 @@ export default function Cart({ title, data }) {
     const updated = [...cart];
     const idx     = updated.findIndex((i) => i._id === _id);
     if (idx === -1) return;
-    const item = { ...updated[idx] };
-    if (option === 'DEC' && item.qty > 1) { item.qty--; item.total -= item.product?.finalPrice; }
-    else if (option === 'INC')            { item.qty++; item.total += item.product?.finalPrice; }
+    const item  = { ...updated[idx] };
+    const price = getVariantPrice(item);
+    if (option === 'DEC' && item.qty > 1) { item.qty--; item.total -= price; }
+    else if (option === 'INC')            { item.qty++; item.total += price; }
     updated[idx] = item;
     setCart(updated);
     dispatch(updateCart(item));
@@ -85,6 +139,11 @@ export default function Cart({ title, data }) {
 
   const isCheckout  = title === 'Checkout';
   const isOrderView = !!data;
+
+  // All items in a single cart belong to the same restaurant (enforced when
+  // adding to cart), so pull it once from the first item rather than
+  // repeating it on every row.
+  const cartRestaurantName = cart[0]?.product?.resturent?.name;
 
   const headCell = (align = 'left') => ({
     fontSize: '0.7rem', fontWeight: 700, color: C.primary,
@@ -126,6 +185,12 @@ export default function Cart({ title, data }) {
           <>
             {/* ── Items card — full width ── */}
             <div style={{ ...C.card, overflow: 'hidden', width: '100%', boxSizing: 'border-box' }}>
+              {cartRestaurantName && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 20px', background: C.primaryLight, borderBottom: '1px solid rgba(200,64,10,0.10)' }}>
+                  <i className="fa fa-store" style={{ color: C.primary, fontSize: '0.85rem' }} />
+                  <span style={{ fontWeight: 700, fontSize: '0.92rem', color: C.dark }}>{cartRestaurantName}</span>
+                </div>
+              )}
               {cart.map((item, idx) => (
                 <div
                   key={item._id}
@@ -145,14 +210,20 @@ export default function Cart({ title, data }) {
                       {item.product?.name}
                     </p>
                     <p style={{ margin: '0 0 2px', fontSize: '0.78rem', color: C.gray }}>
-                      {item.product.maincategory?.name} · {item.product.resturent?.name}
+                      {item.variant}
+                      {getDiscount(item) > 0 && (
+                        <span style={{ marginLeft: 8, color: C.primary, fontWeight: 700 }}>{getDiscount(item)}% off</span>
+                      )}
                     </p>
                     <p style={{ margin: 0, fontSize: '0.78rem', color: C.gray }}>
-                      ₹{item.product?.finalPrice} × {item.qty}
+                      Base Price: {getVariantBasePrice(item) != null
+                        ? <span style={{ textDecoration: 'line-through' }}>₹{getVariantBasePrice(item)}</span>
+                        : `₹${getVariantPrice(item)}`}
+                      {' '}× {item.qty}
                     </p>
                   </div>
-                  <span style={{ fontWeight: 800, fontSize: '1rem', color: C.primary, flexShrink: 0 }}>
-                    ₹{item.total}
+                  <span style={{ fontWeight: 800, fontSize: '1rem', color: C.primary, flexShrink: 0, textAlign: 'right' }}>
+                    Final Price<br />₹{item.total}
                   </span>
                 </div>
               ))}
@@ -237,14 +308,21 @@ export default function Cart({ title, data }) {
             <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
               <div style={{ ...C.card, overflow: 'hidden' }}>
 
+                {cartRestaurantName && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 20px', borderBottom: '1px solid rgba(200,64,10,0.10)' }}>
+                    <i className="fa fa-store" style={{ color: C.primary, fontSize: '0.85rem' }} />
+                    <span style={{ fontWeight: 700, fontSize: '0.92rem', color: C.dark }}>{cartRestaurantName}</span>
+                  </div>
+                )}
+
                 {/* Desktop Header */}
                 <div
                   className="d-none d-lg-grid"
                   style={{ display: 'grid', gridTemplateColumns: COL_NORMAL, columnGap: 16, padding: '13px 22px', background: C.primaryLight, borderBottom: '1px solid rgba(200,64,10,0.10)', alignItems: 'center' }}
                 >
-                  <div /><div style={headCell()}>Item</div><div style={headCell()}>Category</div>
-                  <div style={headCell()}>Restaurant</div><div style={headCell('right')}>Price</div>
-                  <div style={headCell('center')}>Quantity</div><div style={headCell('right')}>Total</div><div />
+                  <div /><div style={headCell()}>Item</div><div style={headCell()}>Variant</div>
+                  <div style={headCell('right')}>Base Price</div><div style={headCell('right')}>Discount</div>
+                  <div style={headCell('center')}>Quantity</div><div style={headCell('right')}>Final Price</div><div />
                 </div>
 
                 {/* Desktop Rows */}
@@ -255,15 +333,21 @@ export default function Cart({ title, data }) {
                         <img src={item.product.pic} style={{ width: 68, height: 52, objectFit: 'cover', borderRadius: 10, border: `1.5px solid ${C.primaryBorder}`, display: 'block' }} alt="Product" />
                       </Link>
                       <span style={{ fontWeight: 600, fontSize: '0.88rem', color: C.dark }}>{item.product?.name}</span>
-                      <span style={{ fontSize: '0.82rem', color: C.gray }}>{item.product.maincategory?.name}</span>
-                      <span style={{ fontSize: '0.82rem', color: C.gray }}>{item.product.resturent?.name}</span>
-                      <span style={{ fontWeight: 600, color: C.primary, fontSize: '0.88rem', textAlign: 'right' }}>₹{item.product?.finalPrice}</span>
+                      <span style={{ fontSize: '0.82rem', color: C.gray }}>{item.variant}</span>
+                      <span style={{ fontSize: '0.85rem', color: C.gray, textAlign: 'right' }}>
+                        {getVariantBasePrice(item) != null
+                          ? <span style={{ textDecoration: 'line-through' }}>₹{getVariantBasePrice(item)}</span>
+                          : `₹${getVariantPrice(item)}`}
+                      </span>
+                      <span style={{ fontSize: '0.85rem', color: getDiscount(item) > 0 ? C.primary : C.gray, fontWeight: getDiscount(item) > 0 ? 700 : 400, textAlign: 'right' }}>
+                        {getDiscount(item) > 0 ? `${getDiscount(item)}%` : '—'}
+                      </span>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                         <button style={qtyBtn('minus')} onClick={() => updateRecord(item._id, 'DEC')}>−</button>
                         <span style={{ minWidth: 22, textAlign: 'center', fontWeight: 700, fontSize: '0.92rem', color: C.dark }}>{item.qty}</span>
                         <button style={qtyBtn('plus')} onClick={() => updateRecord(item._id, 'INC')}>+</button>
                       </div>
-                      <span style={{ fontWeight: 700, color: C.dark, fontSize: '0.9rem', textAlign: 'right' }}>₹{item.total}</span>
+                      <span style={{ fontWeight: 700, color: C.primary, fontSize: '0.9rem', textAlign: 'right' }}>₹{item.total}</span>
                       <div style={{ display: 'flex', justifyContent: 'center' }}>
                         <button onClick={() => deleteRecord(item._id)} style={{ width: 34, height: 34, borderRadius: '50%', background: '#FCEBEB', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#A32D2D', transition: 'all 0.2s' }}
                           onMouseEnter={e => { e.currentTarget.style.background = '#E24B4A'; e.currentTarget.style.color = '#fff'; }}
@@ -278,9 +362,20 @@ export default function Cart({ title, data }) {
                       <img src={`${process.env.REACT_APP_BACKEND_SERVER}/${item.product.pic}`} style={{ width: 80, height: 80, objectFit: 'cover', borderRadius: 12, flexShrink: 0, border: `1.5px solid ${C.primaryBorder}` }} alt="Product" />
                       <div style={{ flex: 1 }}>
                         <p style={{ margin: '0 0 2px', fontWeight: 700, fontSize: '0.9rem', color: C.dark }}>{item.product?.name}</p>
-                        <p style={{ margin: '0 0 2px', fontSize: '0.75rem', color: C.gray }}>{item.product.maincategory?.name} · {item.product.resturent?.name}</p>
+                        <p style={{ margin: '0 0 6px', fontSize: '0.75rem', color: C.gray }}>
+                          {item.variant}
+                          {getDiscount(item) > 0 && (
+                            <span style={{ marginLeft: 8, color: C.primary, fontWeight: 700 }}>{getDiscount(item)}% off</span>
+                          )}
+                        </p>
+                        <p style={{ margin: '0 0 2px', fontSize: '0.8rem', color: C.gray }}>
+                          Base Price: {getVariantBasePrice(item) != null
+                            ? <span style={{ textDecoration: 'line-through' }}>₹{getVariantBasePrice(item)}</span>
+                            : `₹${getVariantPrice(item)}`}
+                        </p>
                         <p style={{ margin: '0 0 10px', fontWeight: 600, color: C.primary, fontSize: '0.88rem' }}>
-                          ₹{item.product?.finalPrice} <span style={{ color: C.gray, fontWeight: 400, fontSize: '0.78rem' }}>× {item.qty} = </span><strong style={{ color: C.dark }}>₹{item.total}</strong>
+                          Final Price: ₹{getVariantPrice(item)}
+                          {' '}<span style={{ color: C.gray, fontWeight: 400, fontSize: '0.78rem' }}>× {item.qty} = </span><strong style={{ color: C.dark }}>₹{item.total}</strong>
                         </p>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                           <button style={{ ...qtyBtn('minus'), width: 28, height: 28 }} onClick={() => updateRecord(item._id, 'DEC')}>−</button>

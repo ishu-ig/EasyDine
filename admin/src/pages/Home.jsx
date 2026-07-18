@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import {
     BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
@@ -129,6 +129,7 @@ function payBadge(status) {
 }
 
 export default function Home() {
+    const {_id} = useParams()
     const dispatch = useDispatch();
     const [loaded,      setLoaded]      = useState(false);
     const [usingSample, setUsingSample] = useState(false);

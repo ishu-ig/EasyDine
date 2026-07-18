@@ -296,7 +296,6 @@ export default function AdminUpdateUser() {
                     disabled={isRecruiter}
                   >
                     <option value="Admin">Admin</option>
-                    <option value="SuperAdmin">Super Admin</option>
                     <option value="Delivery Boy">Delivery Boy</option>
                   </select>
                 </div>

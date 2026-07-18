@@ -1,6 +1,6 @@
 const MaincategoryRouter = require("express").Router()
 const { maincategoryUploader } = require("../middleware/fileuploader")
-const { verifyAdmin } = require("../middleware/authorization")
+const { verifyAdmin, verifyThree } = require("../middleware/authorization")
 
 const { createRecord,
     getRecord,
@@ -11,8 +11,8 @@ const { createRecord,
 
 
 MaincategoryRouter.post("", verifyAdmin, maincategoryUploader.single("pic"), createRecord)
-MaincategoryRouter.get("", getRecord)
-MaincategoryRouter.get("/:_id", getSingleRecord)
+MaincategoryRouter.get("",verifyThree, getRecord)
+MaincategoryRouter.get("/:_id", verifyThree,getSingleRecord)
 MaincategoryRouter.put("/:_id", verifyAdmin, maincategoryUploader.single("pic"), updateRecord)
 MaincategoryRouter.delete("/:_id", verifyAdmin, deleteRecord)
 

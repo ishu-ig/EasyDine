@@ -1,12 +1,12 @@
-const mongoose = require("mongoose")
+const mongoose = require("mongoose");
 
-// ── Sub-schema for individual reviews ────────────────────────────────────────
+// ── Review Schema ─────────────────────────────────────────────────────────────
 const ReviewSchema = new mongoose.Schema(
     {
         user: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
-            required: [true, "User reference is required for a review"]
+            required: true
         },
         name: {
             type: String,
@@ -14,20 +14,50 @@ const ReviewSchema = new mongoose.Schema(
         },
         rating: {
             type: Number,
-            required: [true, "Rating is required"],
-            min: [1, "Rating must be at least 1"],
-            max: [5, "Rating cannot be greater than 5"]
+            required: true,
+            min: 1,
+            max: 5
         },
         comment: {
             type: String,
-            required: [true, "Comment is required"],
+            required: true,
             trim: true
         }
     },
-    { timestamps: true }   // gives createdAt / updatedAt per review
-)
+    { timestamps: true }
+);
 
-// ── Main Product schema ───────────────────────────────────────────────────────
+// ── Product Variant Schema ────────────────────────────────────────────────────
+const VariantSchema = new mongoose.Schema(
+    {
+        name: {
+            type: String,
+            enum: ["Half", "Full"],
+            required: true
+        },
+
+        // Original Price
+        price: {
+            type: Number,
+            required: true,
+            min: 0
+        },
+
+        // Price after discount
+        finalPrice: {
+            type: Number,
+            default: 0
+        },
+
+        available: {
+            type: Boolean,
+            default: true
+        }
+    },
+    { _id: false }
+);
+
+// ── Product Schema ────────────────────────────────────────────────────────────
 const ProductSchema = new mongoose.Schema(
     {
         name: {
@@ -35,80 +65,95 @@ const ProductSchema = new mongoose.Schema(
             required: [true, "Product Name Is Mandatory"],
             trim: true
         },
+
         maincategory: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Maincategory",
             required: [true, "Select Maincategory"]
         },
+
         subcategory: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Subcategory",
             required: [true, "Select Subcategory"]
         },
+
         resturent: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Resturent",
             required: [true, "Select Resturent"]
         },
+
         pic: {
             type: String,
             required: [true, "Product Pic Is Mandatory"]
         },
-        basePrice: {
-            type: Number,
-            required: [true, "Base Price Is Mandatory"]
+
+        variants: {
+            type: [VariantSchema],
+            default: []
         },
+
+        // One discount for all variants
         discount: {
             type: Number,
-            required: [true, "Discount Is Mandatory"],
-            default: 0
+            default: 0,
+            min: 0,
+            max: 100
         },
-        finalPrice: {
-            type: Number,
-            required: [true, "Final Price Is Mandatory"]
-        },
+
         description: {
             type: String,
-            required: [true, "Description Of Dish Is Mandatory"],
+            required: [true, "Description Is Mandatory"],
             trim: true
         },
 
-        // ── Average rating (auto-computed on every review save) ───────────────
         rating: {
             type: Number,
             default: 0,
-            min: [0, "Rating cannot be negative"],
-            max: [5, "Rating cannot be greater than 5"]
+            min: 0,
+            max: 5
         },
 
         availability: {
             type: Boolean,
             default: true
         },
+
         active: {
             type: Boolean,
             default: true
         },
 
-        // ── Reviews array using the sub-schema ────────────────────────────────
         reviews: {
             type: [ReviewSchema],
             default: []
         }
     },
     { timestamps: true }
-)
+);
 
-// ── Helper: recalculate average rating from reviews array ─────────────────────
+// ── Automatically calculate final price for every variant ────────────────────
+ProductSchema.pre("save", function (next) {
+
+    this.variants = this.variants.map(item => ({
+        ...item.toObject(),
+        finalPrice: Math.round(
+            item.price - (item.price * this.discount) / 100
+        )
+    }));
+
+    next();
+});
+
+// ── Calculate Average Rating ──────────────────────────────────────────────────
 ProductSchema.methods.recalcRating = function () {
-    if (!this.reviews || this.reviews.length === 0) {
-        this.rating = 0
+    if (!this.reviews.length) {
+        this.rating = 0;
     } else {
-        const sum = this.reviews.reduce((acc, r) => acc + r.rating, 0)
-        this.rating = Math.round((sum / this.reviews.length) * 10) / 10  // 1 decimal
+        const sum = this.reviews.reduce((acc, review) => acc + review.rating, 0);
+        this.rating = Math.round((sum / this.reviews.length) * 10) / 10;
     }
-}
+};
 
-const Product = mongoose.model("Product", ProductSchema)
-
-module.exports = Product
+module.exports = mongoose.model("Product", ProductSchema);

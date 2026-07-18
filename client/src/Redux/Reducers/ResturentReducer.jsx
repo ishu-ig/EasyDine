@@ -13,9 +13,11 @@ export default function ResturentReducer(state=[], action) {
         case UPDATE_RESTURENT_RED:
             let index = state.findIndex(x => x._id === action.payload._id)
             state[index].name = action.payload.name
+            state[index].ownerName = action.payload.ownerName
             state[index].phone = action.payload.phone
             state[index].pic = action.payload.pic
             state[index].seatAvailable = action.payload.seatAvailable
+            state[index].isreservation = action.payload.isreservation
             state[index].reservationPrice = action.payload.reservationPrice
             state[index].discount = action.payload.discount
             state[index].finalPrice = action.payload.finalPrice

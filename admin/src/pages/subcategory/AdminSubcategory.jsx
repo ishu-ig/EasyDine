@@ -25,10 +25,11 @@ export default function AdminSubcategory() {
     const item = SubcategoryStateData.find((s) => s._id === _id);
     if (!item) return;
     const formData = new FormData();
-    formData.append("_id",    item._id);
-    formData.append("name",   item.name);
-    formData.append("pic",    item.pic);
-    formData.append("active", !item.active);
+    formData.append("_id",          item._id);
+    formData.append("name",         item.name);
+    formData.append("maincategory", item.maincategory?._id ?? item.maincategory);
+    formData.append("pic",          item.pic);
+    formData.append("active",       !item.active);
     dispatch(updateSubcategory(formData));
     setFlag((f) => !f);
   }
@@ -36,7 +37,8 @@ export default function AdminSubcategory() {
   useEffect(() => { dispatch(getSubcategory()); }, [flag]);
 
   const filteredData = SubcategoryStateData?.filter((item) =>
-    item.name?.toLowerCase().includes(search.toLowerCase())
+    item.name?.toLowerCase().includes(search.toLowerCase()) ||
+    item.maincategory?.name?.toLowerCase().includes(search.toLowerCase())
   ) ?? [];
 
   return (
@@ -167,6 +169,7 @@ export default function AdminSubcategory() {
                     <th>#</th>
                     <th>Image</th>
                     <th>Name</th>
+                    <th>Main Category</th>
                     <th>Status</th>
                     <th className="text-end">Action</th>
                   </tr>
@@ -186,6 +189,7 @@ export default function AdminSubcategory() {
                           )}
                         </td>
                         <td className="fw-semibold">{item.name}</td>
+                        <td>{item.maincategory?.name ?? <span className="text-muted small">—</span>}</td>
                         <td>
                           <span className={`badge ${item.active ? "text-bg-success" : "text-bg-secondary"}`}>
                             {item.active ? "Active" : "Inactive"}
@@ -218,7 +222,7 @@ export default function AdminSubcategory() {
                     ))
                   ) : (
                     <tr>
-                      <td colSpan="5" className="text-center text-muted py-4">
+                      <td colSpan="6" className="text-center text-muted py-4">
                         {search ? `No subcategories found for "${search}"` : "No subcategories available."}
                       </td>
                     </tr>

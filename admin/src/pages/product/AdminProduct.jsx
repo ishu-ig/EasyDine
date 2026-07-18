@@ -21,13 +21,13 @@ export default function AdminProduct() {
     }
   }
 
-  function toggleActive(_id) {
+  function toggleAvailability(_id) {
     const item = ProductStateData.find((p) => p._id === _id);
     if (!item) return;
     const formData = new FormData();
     formData.append("_id", item._id);
     formData.append("name", item.name);
-    formData.append("active", !item.active);
+    formData.append("availability", !item.availability);
     dispatch(updateProduct(formData));
     setFlag((f) => !f);
   }
@@ -227,14 +227,30 @@ export default function AdminProduct() {
                         {/* Restaurant */}
                         <td>{item.resturent?.name ?? "—"}</td>
 
-                        {/* Price */}
+                        {/* Price — pricing lives per-variant; finalPrice is computed
+                            server-side (pre-save hook) from the top-level discount */}
                         <td>
-                          <div className="price-final">₹{item.finalPrice}</div>
-                          {item.discount > 0 && (
-                            <div className="price-strike">
-                              ₹{item.basePrice}{" "}
-                              <span className="text-danger">-{item.discount}%</span>
-                            </div>
+                          {(item.variants || []).filter((v) => v.available).length > 0 ? (
+                            <>
+                              {(item.variants || [])
+                                .filter((v) => v.available)
+                                .map((v) => (
+                                  <div key={v.name} className="mb-1">
+                                    <span className="text-muted small me-1">{v.name}:</span>
+                                    <span className="price-final">
+                                      ₹{v.finalPrice ?? v.price}
+                                    </span>
+                                    {item.discount > 0 && v.finalPrice !== v.price && (
+                                      <span className="price-strike ms-1">₹{v.price}</span>
+                                    )}
+                                  </div>
+                                ))}
+                              {item.discount > 0 && (
+                                <div className="text-danger small">-{item.discount}% off</div>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-muted small">No pricing</span>
                           )}
                         </td>
 
@@ -280,8 +296,8 @@ export default function AdminProduct() {
                             <span className="act-sep"></span>
                             <button
                               className={`act-btn ${item.active ? "act-btn-off" : "act-btn-on"}`}
-                              onClick={() => toggleActive(item._id)}
-                              data-tip={item.active ? "Deactivate" : "Activate"}
+                              onClick={() => toggleAvailability(item._id)}
+                              data-tip={item.active ? "Unavailable" : "Available"}
                             >
                               <i className={`bi ${item.active ? "bi-pause-fill" : "bi-play-fill"}`}></i>
                             </button>

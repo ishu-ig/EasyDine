@@ -1,5 +1,4 @@
 import React, { useEffect, useState, useCallback } from "react";
-import HeroSection from "../Components/HeroSection";
 import { useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { getProduct } from "../Redux/ActionCreators/ProductActionCreators";
@@ -175,6 +174,19 @@ const S = {
     marginTop: 2,
   },
   bookingBody: { padding: "28px" },
+  closedNotice: {
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    padding: "14px 18px",
+    borderRadius: C.radiusSm,
+    background: "rgba(239,68,68,0.08)",
+    border: "1px solid rgba(239,68,68,0.25)",
+    color: "#b91c1c",
+    fontSize: "0.85rem",
+    fontWeight: 600,
+    marginBottom: 22,
+  },
   fieldGroup: { marginBottom: 20 },
   fieldLabel: {
     display: "flex",
@@ -331,6 +343,23 @@ const S = {
     gap: 10,
     transition: C.transition,
   },
+  bookBtnDisabled: {
+    width: "100%",
+    padding: "14px",
+    borderRadius: 50,
+    border: "none",
+    background: "#d1d5db",
+    color: "#6b7280",
+    fontWeight: 700,
+    fontSize: "1rem",
+    letterSpacing: "0.03em",
+    cursor: "not-allowed",
+    boxShadow: "none",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
   err: { fontSize: "0.75rem", color: "#ef4444", marginTop: 4 },
   reviewsSection: { padding: "60px 0 0" },
   reviewsTitle: {
@@ -419,6 +448,36 @@ const S = {
     gap: 8,
   },
 };
+
+/* ── Same-day time-slot validation ──────────────────────────────────
+ * Generated slots are strings like "13:00 - 14:00" (24-hr). To know
+ * whether a slot has already started/passed *today*, pull out its
+ * start "HH:MM" and compare in minutes-since-midnight against the
+ * current clock time. */
+function getTodayStr() {
+  return new Date().toISOString().split("T")[0];
+}
+
+function slotStartToMinutes(slot) {
+  const match = slot.match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return null;
+  const hh = parseInt(match[1], 10);
+  const mm = parseInt(match[2], 10);
+  return hh * 60 + mm;
+}
+
+/* Filters a full day's generated slots down to only those still
+ * bookable for the given date: every slot if the date isn't today,
+ * or only slots that start later than the current time if it is. */
+function filterSlotsForDate(allSlots, dateStr) {
+  if (!dateStr || dateStr !== getTodayStr()) return allSlots;
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  return allSlots.filter((slot) => {
+    const mins = slotStartToMinutes(slot);
+    return mins !== null && mins > nowMinutes;
+  });
+}
 
 function StarPicker({ value, onChange }) {
   const [hovered, setHovered] = useState(0);
@@ -628,11 +687,35 @@ export default function ResturentDetailPage() {
     const { name, value } = e.target;
     setData((prev) => ({ ...prev, [name]: value }));
     setErrorMessage((prev) => ({ ...prev, [name]: "" }));
+
+    // If the date changes, drop any already-picked time slots that no
+    // longer qualify for the newly-selected date (e.g. switching back
+    // to "today" after slots have passed, or a slot that's since
+    // expired while the picker sat open).
+    if (name === "reservationDate") {
+      setData((prev) => {
+        const validSlots = filterSlotsForDate(
+          generateTimeSlots(prev.openTime, prev.closeTime),
+          value,
+        );
+        return {
+          ...prev,
+          reservationDate: value,
+          timeSlots: (prev.timeSlots || []).filter((s) => validSlots.includes(s)),
+        };
+      });
+    }
   }
 
   async function postData(e) {
     e.preventDefault();
     setShow(true);
+
+    // Restaurant must be open to accept any booking at all.
+    if (!data.status) {
+      alert("This restaurant is currently closed and not accepting bookings.");
+      return;
+    }
 
     if (!data.reservationDate) {
       setErrorMessage((prev) => ({
@@ -659,13 +742,32 @@ export default function ResturentDetailPage() {
       return;
     }
 
+    // Guard against a slot that was valid when added but has since
+    // passed (e.g. reservationDate is today and the clock moved on
+    // while the form sat open).
+    const validSlotsNow = filterSlotsForDate(
+      generateTimeSlots(data.openTime, data.closeTime),
+      data.reservationDate,
+    );
+    const stillValidSlots = data.timeSlots.filter((s) => validSlotsNow.includes(s));
+    if (stillValidSlots.length === 0) {
+      setErrorMessage((prev) => ({
+        ...prev,
+        timeSlots: "Your selected time slot(s) have already passed. Please choose another.",
+      }));
+      setData((prev) => ({ ...prev, timeSlots: [] }));
+      return;
+    }
+
     if (data.seatAvailable > 0) {
       if (localStorage.getItem("login")) {
         if (window.confirm("Are you sure you want to make a booking?")) {
           // ✅ Step 1: Create booking (status = pending for Net Banking)
           let bookingRes = await fetch(`${SERVER}/api/booking`, {
             method: "POST",
-            headers: { "content-type": "application/json" },
+            headers: { "content-type": "application/json",
+              "authorization": localStorage.getItem("token")
+             },
             body: JSON.stringify({
               user: localStorage.getItem("userid"),
               bookingStatus: mode === "COD", // true only for COD
@@ -675,7 +777,7 @@ export default function ResturentDetailPage() {
               total: data.finalPrice * qty,
               resturent: _id,
               date: data.reservationDate,
-              time: data.timeSlots.join(", "),
+              time: stillValidSlots.join(", "),
             }),
           });
           bookingRes = await bookingRes.json();
@@ -714,11 +816,20 @@ export default function ResturentDetailPage() {
     }
   }
 
-  const slots = generateTimeSlots(data.openTime, data.closeTime);
+  const allSlots = generateTimeSlots(data.openTime, data.closeTime);
+  // Only slots that are still bookable for the currently-selected date —
+  // if the date is today, anything at or before the current time is
+  // excluded from the picker.
+  const slots = filterSlotsForDate(allSlots, data.reservationDate || getTodayStr());
+  const noSlotsForSelectedDate =
+    (data.reservationDate || getTodayStr()) === getTodayStr() && slots.length === 0;
+
   const totalCost = data.finalPrice * qty;
   const avgRating = comments.length
     ? (comments.reduce((s, c) => s + c.rating, 0) / comments.length).toFixed(1)
     : null;
+
+  const canBook = !!data.status && data.seatAvailable > 0;
 
   return (
     <>
@@ -732,10 +843,6 @@ export default function ResturentDetailPage() {
         .rdp-hero-img:hover   { transform:scale(1.03) }
         select:focus, input:focus, textarea:focus { border-color:var(--primary)!important; box-shadow:0 0 0 3px rgba(200,64,10,0.12) }
       `}</style>
-
-      <div className="d-none d-lg-block">
-        <HeroSection title={`Restaurant — ${data.name}`} />
-      </div>
 
       <div style={S.page}>
         <div className="container-xxl py-5">
@@ -892,6 +999,14 @@ export default function ResturentDetailPage() {
                   </div>
                 </div>
                 <div style={S.bookingBody}>
+
+                  {!data.status && (
+                    <div style={S.closedNotice}>
+                      <i className="fa fa-exclamation-triangle"></i>
+                      This restaurant is currently closed and not accepting new bookings.
+                    </div>
+                  )}
+
                   {/* Time slot */}
                   <div style={S.fieldGroup}>
                     <div style={S.fieldLabel}>
@@ -899,31 +1014,43 @@ export default function ResturentDetailPage() {
                       Select Time Slot{" "}
                       <span style={{ color: "#ef4444" }}>*</span>
                     </div>
-                    <div style={S.addSlotRow}>
-                      <select style={S.select} id="timeSlot">
-                        {slots.length > 0 ? (
-                          slots.map((slot, i) => (
-                            <option key={i} value={slot}>
-                              {slot}
-                            </option>
-                          ))
-                        ) : (
-                          <option>No slots available</option>
-                        )}
-                      </select>
-                      <button
-                        type="button"
-                        style={S.addSlotBtn}
-                        className="rdp-add-slot"
-                        onClick={addTimeSlot}
-                      >
-                        <i
-                          className="fa fa-plus"
-                          style={{ fontSize: "0.75rem" }}
-                        ></i>
-                        Add
-                      </button>
-                    </div>
+                    {noSlotsForSelectedDate ? (
+                      <p style={{ fontSize: "0.85rem", color: C.gray, margin: 0 }}>
+                        <i className="fa fa-clock me-1"></i>
+                        All of today's slots have already passed. Please pick another date.
+                      </p>
+                    ) : (
+                      <div style={S.addSlotRow}>
+                        <select style={S.select} id="timeSlot" disabled={!canBook}>
+                          {slots.length > 0 ? (
+                            slots.map((slot, i) => (
+                              <option key={i} value={slot}>
+                                {slot}
+                              </option>
+                            ))
+                          ) : (
+                            <option>No slots available</option>
+                          )}
+                        </select>
+                        <button
+                          type="button"
+                          style={{
+                            ...S.addSlotBtn,
+                            opacity: canBook ? 1 : 0.6,
+                            cursor: canBook ? "pointer" : "not-allowed",
+                          }}
+                          className="rdp-add-slot"
+                          onClick={addTimeSlot}
+                          disabled={!canBook}
+                        >
+                          <i
+                            className="fa fa-plus"
+                            style={{ fontSize: "0.75rem" }}
+                          ></i>
+                          Add
+                        </button>
+                      </div>
+                    )}
                     {(data.timeSlots || []).length > 0 && (
                       <div
                         style={{
@@ -970,6 +1097,7 @@ export default function ResturentDetailPage() {
                       type="date"
                       name="reservationDate"
                       min={new Date().toISOString().split("T")[0]}
+                      disabled={!canBook}
                       style={{
                         ...S.dateInput,
                         borderColor:
@@ -1002,6 +1130,7 @@ export default function ResturentDetailPage() {
                           style={S.qtyBtn}
                           onClick={() => setQty((p) => Math.max(1, p - 1))}
                           type="button"
+                          disabled={!canBook}
                         >
                           <i
                             className="fa fa-minus"
@@ -1018,6 +1147,7 @@ export default function ResturentDetailPage() {
                             )
                           }
                           type="button"
+                          disabled={!canBook}
                         >
                           <i
                             className="fa fa-plus"
@@ -1043,8 +1173,12 @@ export default function ResturentDetailPage() {
                     </div>
                     <div style={S.payChips}>
                       <div
-                        style={S.payChip(mode === "COD")}
-                        onClick={() => setMode("COD")}
+                        style={{
+                          ...S.payChip(mode === "COD"),
+                          opacity: canBook ? 1 : 0.6,
+                          cursor: canBook ? "pointer" : "not-allowed",
+                        }}
+                        onClick={() => canBook && setMode("COD")}
                       >
                         <i
                           className="fa fa-money-bill-wave"
@@ -1053,8 +1187,12 @@ export default function ResturentDetailPage() {
                         Cash on Delivery
                       </div>
                       <div
-                        style={S.payChip(mode === "Net Banking")}
-                        onClick={() => setMode("Net Banking")}
+                        style={{
+                          ...S.payChip(mode === "Net Banking"),
+                          opacity: canBook ? 1 : 0.6,
+                          cursor: canBook ? "pointer" : "not-allowed",
+                        }}
+                        onClick={() => canBook && setMode("Net Banking")}
                       >
                         <i
                           className="fa fa-university"
@@ -1086,13 +1224,25 @@ export default function ResturentDetailPage() {
 
                   <button
                     type="button"
-                    style={S.bookBtn}
-                    className="rdp-book-btn"
+                    style={canBook ? S.bookBtn : S.bookBtnDisabled}
+                    className={canBook ? "rdp-book-btn" : ""}
                     onClick={postData}
+                    disabled={!canBook}
+                    title={
+                      !data.status
+                        ? "This restaurant is currently closed"
+                        : data.seatAvailable <= 0
+                        ? "No seats available"
+                        : undefined
+                    }
                   >
                     <i className="fa fa-calendar-check"></i>
-                    Confirm Booking
-                    {totalCost > 0 && (
+                    {!data.status
+                      ? "Restaurant Closed"
+                      : data.seatAvailable <= 0
+                      ? "Fully Booked"
+                      : "Confirm Booking"}
+                    {canBook && totalCost > 0 && (
                       <span
                         style={{
                           background: "rgba(255,255,255,0.2)",

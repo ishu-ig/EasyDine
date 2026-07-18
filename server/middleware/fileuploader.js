@@ -32,4 +32,5 @@ module.exports = {
     productUploader:      createUploader("product"),
     userUploader:         createUploader("user"),
     bannerUploader:         createUploader("banner"),
+    deliveryBoyUploader:         createUploader("deliveryBoy"),
 }

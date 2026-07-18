@@ -32,13 +32,35 @@ export default function AdminResturent() {
     setFlag((f) => !f);
   }
 
+  // The schema carries two separate open/closed fields — `status` (the one
+  // every other page in the app reads: booking pages, this admin table's
+  // own "Open Now" metric and badge) and `isOpen` (used only by the
+  // customer-facing menu/product pages). Nothing keeps them in sync on its
+  // own, so this toggle has to write BOTH together — otherwise `isOpen`
+  // silently stays stuck at whatever it last was, and a restaurant marked
+  // "Open" here could still show as closed on the menu pages (or vice
+  // versa) because they're reading a different field than this button
+  // updates.
   function toggleOpen(_id) {
+    const item = ResturentStateData.find((p) => p._id === _id);
+    if (!item) return;
+    const next = !item.status;
+    const formData = new FormData();
+    formData.append("_id", item._id);
+    formData.append("name", item.name);
+    formData.append("status", next);
+    formData.append("isOpen", next);
+    dispatch(updateResturent(formData));
+    setFlag((f) => !f);
+  }
+
+  function toggleReservation(_id) {
     const item = ResturentStateData.find((p) => p._id === _id);
     if (!item) return;
     const formData = new FormData();
     formData.append("_id", item._id);
     formData.append("name", item.name);
-    formData.append("status", !item.status);
+    formData.append("isreservation", !item.isreservation);
     dispatch(updateResturent(formData));
     setFlag((f) => !f);
   }
@@ -208,6 +230,7 @@ export default function AdminResturent() {
                     <th>Seats</th>
                     <th>Rating</th>
                     <th>Open</th>
+                    <th>Reservation</th>
                     <th>Status</th>
                     <th className="text-end">Action</th>
                   </tr>
@@ -260,6 +283,16 @@ export default function AdminResturent() {
                             </span>
                           </td>
                           <td>
+                            <span
+                              className={`badge ${item.isreservation ? "text-bg-success" : "text-bg-secondary"}`}
+                              style={{ cursor: "pointer" }}
+                              onClick={() => toggleReservation(item._id)}
+                              title={item.isreservation ? "Click to disable reservations" : "Click to enable reservations"}
+                            >
+                              {item.isreservation ? "Enabled" : "Disabled"}
+                            </span>
+                          </td>
+                          <td>
                             <span className={`badge ${item.active ? "text-bg-success" : "text-bg-secondary"}`}>
                               {item.active ? "Active" : "Inactive"}
                             </span>
@@ -298,7 +331,7 @@ export default function AdminResturent() {
                     })
                   ) : (
                     <tr>
-                      <td colSpan="10" className="text-center text-muted py-4">
+                      <td colSpan="11" className="text-center text-muted py-4">
                         {search ? `No restaurants found for "${search}"` : "No restaurants available."}
                       </td>
                     </tr>

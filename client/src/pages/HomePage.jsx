@@ -7,13 +7,14 @@ import Products from '../Components/Products'
 import Deals from '../Components/Deals'
 import Testimonials from '../Components/Testimonials'
 import CategorySlider from '../Components/CategorySlider'
-import ResturentSlider from '../Components/ResturentSlider'
+import RestaurantMenuSlider from '../Components/ResturentMenuSlider'
 
 import { getBanner } from '../Redux/ActionCreators/BannerActionCreators'
 import { getMaincategory } from '../Redux/ActionCreators/MaincategoryActionCreators'
 import { getSubcategory } from '../Redux/ActionCreators/SubcategoryActionCreators'
 import { getProduct } from '../Redux/ActionCreators/ProductActionCreators'
 import { getResturent } from '../Redux/ActionCreators/ResturentActionCreators'
+import ResturentSlider from '../Components/ResturentSlider'
 
 export default function HomePage() {
   const BannerStateData = useSelector((state) => state.BannerStateData)
@@ -141,11 +142,16 @@ export default function HomePage() {
 
       <Deals />
 
-      <ResturentSlider
-        title="Restaurants"
+      {/* Homepage teaser: only 3 restaurant rows, no pagination, links out to the full listing */}
+      <RestaurantMenuSlider
+        data={ProductStateData.filter((x) => x.active)}
+        maxRestaurants={3}
+        viewAllTo="/resturentProduct"
+      />
+     <ResturentSlider
+        title="Dining"
         data={ResturentStateData.filter((x) => x.active)}
       />
-
       <Testimonials />
     </>
   )

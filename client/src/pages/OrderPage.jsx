@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import HeroSection from '../Components/HeroSection'
+
 import { useDispatch, useSelector } from 'react-redux'
 import { getCheckout } from '../Redux/ActionCreators/CheckoutActionCreators'
 import { Link } from 'react-router-dom'
@@ -17,7 +17,6 @@ export default function OrderPage({ title, data }) {
 
     return (
         <>
-            <HeroSection title="Orders" />
             <Order title="Order" data={CheckoutStateData} />
         </>
     )

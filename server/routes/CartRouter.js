@@ -1,5 +1,5 @@
 const CartRouter = require("express").Router()
-const { verifyBoth } = require("../middleware/authorization")
+const { verifyBoth, verifyFour } = require("../middleware/authorization")
 
 const { createRecord,
     getRecord,
@@ -10,10 +10,10 @@ const { createRecord,
 
 
 
-CartRouter.post("", verifyBoth, createRecord)
-CartRouter.get("/:userid", verifyBoth, getRecord)
-CartRouter.get("/:_id", verifyBoth, getSingleRecord)
-CartRouter.put("/:_id", verifyBoth, updateRecord)
-CartRouter.delete("/:_id", verifyBoth, deleteRecord)
+CartRouter.post("", verifyFour, createRecord)
+CartRouter.get("/:userid", verifyFour, getRecord)
+CartRouter.get("/:_id", verifyFour, getSingleRecord)
+CartRouter.put("/:_id", verifyFour, updateRecord)
+CartRouter.delete("/:_id", verifyFour, deleteRecord)
 
 module.exports = CartRouter

@@ -5,28 +5,41 @@ import { useDispatch, useSelector } from "react-redux";
 import formValidator from "../../FormValidators/formValidator";
 import imageValidator from "../../FormValidators/imageValidator";
 import { createSubcategory, getSubcategory } from "../../Redux/ActionCreators/SubcategoryActionCreators";
+import { getMaincategory } from "../../Redux/ActionCreators/MaincategoryActionCreators";
 
 const checklist = [
   { dot: "bg-primary", title: "Subcategory Name", body: "Use a specific name under a main category."     },
+  { dot: "bg-info",    title: "Pick Main Category", body: "Every subcategory must belong to a main category." },
   { dot: "bg-success", title: "Upload Image",     body: "Add a representative image for this subcategory." },
   { dot: "bg-warning", title: "Set Status",       body: "Active subcategories appear in product filters."  },
 ];
 
 export default function AdminCreateSubcategory() {
-  const [data, setData]   = useState({ name: "", pic: "", active: true });
-  const [error, setError] = useState({ name: "Name Field is Mandatory", pic: "Image is required" });
+  const [data, setData]   = useState({ name: "", maincategory: "", pic: "", active: true });
+  const [error, setError] = useState({
+    name: "Name Field is Mandatory",
+    maincategory: "Select a Maincategory",
+    pic: "Image is required",
+  });
   const [imagePreview, setImagePreview] = useState(null);
   const [show, setShow]   = useState(false);
   const navigate          = useNavigate();
-  const SubcategoryStateData = useSelector((state) => state.SubcategoryStateData);
+  const SubcategoryStateData  = useSelector((state) => state.SubcategoryStateData);
+  const MaincategoryStateData = useSelector((state) => state.MaincategoryStateData);
   const dispatch          = useDispatch();
 
   function getInputData(e) {
     const name  = e.target.name;
     const value = e.target.files ? e.target.files[0] : e.target.value;
-    if (name !== "active") {
-      setError((old) => ({ ...old, [name]: e.target.files ? imageValidator(e) : formValidator(e) }));
+
+    if (name === "pic") {
+      setError((old) => ({ ...old, pic: imageValidator(e) }));
+    } else if (name === "name") {
+      setError((old) => ({ ...old, name: formValidator(e) }));
+    } else if (name === "maincategory") {
+      setError((old) => ({ ...old, maincategory: value ? "" : "Select a Maincategory" }));
     }
+
     if (name === "pic" && e.target.files?.[0]) setImagePreview(URL.createObjectURL(e.target.files[0]));
     setData((old) => ({ ...old, [name]: name === "active" ? (value === "1") : value }));
   }
@@ -38,14 +51,16 @@ export default function AdminCreateSubcategory() {
     const duplicate = SubcategoryStateData.find((x) => x.name.toLowerCase() === data.name.toLowerCase());
     if (duplicate) { setShow(true); setError((old) => ({ ...old, name: "Subcategory Already Exists" })); return; }
     const formData = new FormData();
-    formData.append("name",   data.name);
-    formData.append("pic",    data.pic);
-    formData.append("active", data.active);
+    formData.append("name",         data.name);
+    formData.append("maincategory", data.maincategory);
+    formData.append("pic",          data.pic);
+    formData.append("active",       data.active);
     dispatch(createSubcategory(formData));
     navigate("/subcategory");
   }
 
   useEffect(() => { dispatch(getSubcategory()); }, [SubcategoryStateData.length]);
+  useEffect(() => { dispatch(getMaincategory()); }, [MaincategoryStateData.length]);
 
   return (
     <main className="dashboard-content">
@@ -86,11 +101,22 @@ export default function AdminCreateSubcategory() {
                 </div>
               </div>
               <div className="row g-3">
-                <div className="col-12">
+                <div className="col-md-6">
                   <label className="form-label" htmlFor="name">Subcategory Name</label>
                   <input id="name" type="text" name="name" className="form-control"
                     placeholder="e.g. Laptops, T-Shirts" value={data.name} onChange={getInputData} />
                   {show && error.name && <div className="text-danger small mt-1">{error.name}</div>}
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label" htmlFor="maincategory">Main Category</label>
+                  <select id="maincategory" name="maincategory" className="form-select"
+                    value={data.maincategory} onChange={getInputData}>
+                    <option value="">Select Main Category</option>
+                    {MaincategoryStateData?.map((mc) => (
+                      <option key={mc._id} value={mc._id}>{mc.name}</option>
+                    ))}
+                  </select>
+                  {show && error.maincategory && <div className="text-danger small mt-1">{error.maincategory}</div>}
                 </div>
                 <div className="col-md-6">
                   <label className="form-label" htmlFor="pic">Subcategory Image</label>

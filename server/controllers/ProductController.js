@@ -2,29 +2,54 @@ const Product = require("../models/Product")
 const { deleteFromCloudinary } = require("../cloudinaryMethods");
 
 // ── Shared helper: extract Mongoose validation messages ───────────────────────
+// Handles both direct paths ("name") and nested subdocument paths
+// ("variants.0.price") by collapsing to the top-level field name, so a
+// single UI-facing key (e.g. "variants") is populated regardless of which
+// variant/index actually failed.
 function extractValidationErrors(error) {
-    const fields = [
-        "name", "pic", "maincategory", "subcategory",
-        "resturent", "basePrice", "finalPrice", "discount",
-        "description", "rating"
-    ]
     const errorMessage = {}
-    fields.forEach(field => {
-        if (error.errors?.[field]) {
-            errorMessage[field] = error.errors[field].message
+    if (!error?.errors) return errorMessage
+
+    Object.keys(error.errors).forEach(path => {
+        const field = path.split(".")[0]
+        if (!errorMessage[field]) {
+            errorMessage[field] = error.errors[path].message
         }
     })
     return errorMessage
 }
 
+// ── Shared helper: variants arrive from the client as a JSON string  ─────────
+// (FormData can't carry nested arrays natively). Returns { ok, value } so
+// callers can respond with a 400 on malformed input instead of a 500.
+function parseVariants(raw) {
+    if (raw === undefined) return { ok: true, value: undefined }
+    if (Array.isArray(raw)) return { ok: true, value: raw } // already an array (e.g. JSON request body)
+    try {
+        const parsed = JSON.parse(raw)
+        if (!Array.isArray(parsed)) throw new Error("not an array")
+        return { ok: true, value: parsed }
+    } catch (e) {
+        return { ok: false, value: null }
+    }
+}
+
 // ── CREATE ────────────────────────────────────────────────────────────────────
 async function createRecord(req, res) {
     try {
-        let data = new Product(req.body)
+        const payload = { ...req.body }
+
+        const { ok, value } = parseVariants(payload.variants)
+        if (!ok) {
+            return res.status(400).send({ result: "Fail", reason: { variants: "Invalid variants format" } })
+        }
+        if (value !== undefined) payload.variants = value
+
+        let data = new Product(payload)
         if (req.file) {
             data.pic = req.file.path
         }
-        await data.save()
+        await data.save() // triggers pre("save") to compute each variant's finalPrice
 
         let finalData = await Product.findById(data._id)
             .populate("maincategory", ["name"])
@@ -50,7 +75,6 @@ async function createRecord(req, res) {
 // ── GET ALL ───────────────────────────────────────────────────────────────────
 async function getRecord(req, res) {
     try {
-        // Optional query filters: ?active=true&availability=true&maincategory=<id>
         const filter = {}
         if (req.query.active        !== undefined) filter.active        = req.query.active === "true"
         if (req.query.availability  !== undefined) filter.availability  = req.query.availability === "true"
@@ -62,7 +86,7 @@ async function getRecord(req, res) {
             .sort({ _id: -1 })
             .populate("maincategory", ["name"])
             .populate("subcategory",  ["name"])
-            .populate("resturent",    ["name"])
+            .populate("resturent",    ["name", "status", "isOpen"])
 
         res.send({ result: "Done", count: data.length, data })
 
@@ -78,8 +102,8 @@ async function getSingleRecord(req, res) {
         let data = await Product.findById(req.params._id)
             .populate("maincategory",    ["name"])
             .populate("subcategory",     ["name"])
-            .populate("resturent",       ["name"])
-            .populate("reviews.user",    ["name", "email"])   // populate reviewer info
+            .populate("resturent",       ["name", "status", "isOpen"])
+            .populate("reviews.user",    ["name", "email"])
 
         if (!data) {
             return res.status(404).send({ result: "Fail", reason: "Record Not Found" })
@@ -96,10 +120,18 @@ async function getSingleRecord(req, res) {
 // ── UPDATE ────────────────────────────────────────────────────────────────────
 async function updateRecord(req, res) {
     try {
-        let existing = await Product.findById(req.params._id).lean()
+        // Fetched as a live document (not .lean()) so we can call .save() below,
+        // which is what actually triggers the pre("save") finalPrice recompute —
+        // findByIdAndUpdate would silently skip that hook.
+        let existing = await Product.findById(req.params._id)
 
         if (!existing) {
             return res.status(404).send({ result: "Fail", reason: "Record Not Found" })
+        }
+
+        const { ok, value: parsedVariants } = parseVariants(req.body.variants)
+        if (!ok) {
+            return res.status(400).send({ result: "Fail", reason: { variants: "Invalid variants format" } })
         }
 
         // Normalize pic — guard against legacy corrupted array data
@@ -107,31 +139,32 @@ async function updateRecord(req, res) {
             ? existing.pic[existing.pic.length - 1]
             : existing.pic
 
-        let updatePayload = {
-            name:         req.body.name         ?? existing.name,
-            maincategory: req.body.maincategory  ?? existing.maincategory,
-            subcategory:  req.body.subcategory   ?? existing.subcategory,
-            resturent:    req.body.resturent     ?? existing.resturent,
-            basePrice:    req.body.basePrice     ?? existing.basePrice,
-            discount:     req.body.discount      ?? existing.discount,
-            finalPrice:   req.body.finalPrice    ?? existing.finalPrice,
-            description:  req.body.description   ?? existing.description,
-            availability: req.body.availability  ?? existing.availability,
-            active:       req.body.active        ?? existing.active,
-            pic:          currentPic,
+        existing.name         = req.body.name         ?? existing.name
+        existing.maincategory = req.body.maincategory  ?? existing.maincategory
+        existing.subcategory  = req.body.subcategory   ?? existing.subcategory
+        existing.resturent    = req.body.resturent     ?? existing.resturent
+        existing.discount     = req.body.discount      ?? existing.discount
+        existing.description  = req.body.description   ?? existing.description
+        existing.availability = req.body.availability  ?? existing.availability
+        existing.active       = req.body.active        ?? existing.active
+        existing.pic          = currentPic
+
+        // Only touch variants if the client actually sent them (e.g. the
+        // toggleActive-only update from the list page sends no variants and
+        // should leave existing pricing untouched).
+        if (parsedVariants !== undefined) {
+            existing.variants = parsedVariants
         }
         // NOTE: rating is intentionally excluded — it is managed by addReview
 
         if (req.file) {
-            await deleteFromCloudinary(updatePayload.pic);
-            updatePayload.pic = req.file.path
+            await deleteFromCloudinary(existing.pic);
+            existing.pic = req.file.path
         }
 
-        let finalData = await Product.findByIdAndUpdate(
-            req.params._id,
-            updatePayload,
-            { new: true, runValidators: true }
-        )
+        await existing.save({ validateModifiedOnly: true })
+
+        let finalData = await Product.findById(existing._id)
             .populate("maincategory", ["name"])
             .populate("subcategory",  ["name"])
             .populate("resturent",    ["name"])

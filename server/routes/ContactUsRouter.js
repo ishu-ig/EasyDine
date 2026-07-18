@@ -1,5 +1,5 @@
 const ContactUsRouter = require("express").Router()
-const { verifyAdmin, verifyBoth } = require("../middleware/authorization")
+const {  verifyBoth, verifyFour, verifyAdmin,   verifyThree } = require("../middleware/authorization")
 
 const { createRecord,
     getRecord,
@@ -10,10 +10,10 @@ const { createRecord,
 
 
 
-ContactUsRouter.post("", verifyBoth, createRecord)
-ContactUsRouter.get("", verifyAdmin, getRecord)
-ContactUsRouter.get("/:_id", verifyAdmin, getSingleRecord)
-ContactUsRouter.put("/:_id", verifyAdmin, updateRecord)
-ContactUsRouter.delete("/:_id", verifyAdmin, deleteRecord)
+ContactUsRouter.post("",verifyFour,   createRecord)
+ContactUsRouter.get("", verifyAdmin,  getRecord)
+ContactUsRouter.get("/:_id", verifyAdmin,  getSingleRecord)
+ContactUsRouter.put("/:_id", verifyAdmin,  updateRecord)
+ContactUsRouter.delete("/:_id", verifyAdmin,   deleteRecord)
 
 module.exports = ContactUsRouter

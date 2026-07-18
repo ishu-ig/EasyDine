@@ -52,18 +52,20 @@ export default function Navbar() {
     { to: "/", label: "Home" },
     { to: "/about", label: "About Us" },
     { to: "/product", label: "Products" },
-    { to: "/resturent", label: "Restaurants" },
+    { to: "/resturentProduct", label: "Restaurants Product" },
+    { to: "/dining", label: "Dining Out" },
     { to: "/feature", label: "Features" },
-    { to: "/testimonial", label: "Testimonial" },
+    // { to: "/testimonial", label: "Testimonial" },
     { to: "/contactus", label: "Contact Us" },
   ];
 
   const accountLinks = [
     { to: "/profile", icon: "user", label: "Profile" },
+    { to: "/address", icon: "user", label: "Address" },
     { to: "/order", icon: "shopping-bag", label: "Orders" },
     { to: "/booking", icon: "hotel", label: "Bookings" },
     { to: "/wishlist", icon: "heart", label: "Wishlist" },
-    { to: "/testimonial", icon: "comment-alt", label: "Testimonial" },
+    // { to: "/testimonial", icon: "comment-alt", label: "Testimonial" },
   ];
 
   return (
@@ -286,7 +288,6 @@ export default function Navbar() {
 
       {/* ── Fixed Navbar Wrapper ── */}
       <div className="sk-navbar-fixed">
-
         {/* ── Top Bar ── */}
         <div
           className="top-bar row gx-0 align-items-center d-none d-lg-flex px-5"
@@ -329,18 +330,22 @@ export default function Navbar() {
           </div>
           <div className="col-lg-6 text-end" style={{ fontSize: "0.82rem" }}>
             <span className="text-white-50 me-2">Follow us:</span>
-            {["facebook-f", "twitter", "linkedin-in", "instagram"].map((icon) => (
-              <Link
-                key={icon}
-                className="ms-3 text-white-50"
-                style={{ transition: "color 0.2s" }}
-                onMouseEnter={(e) => (e.target.style.color = "var(--secondary)")}
-                onMouseLeave={(e) => (e.target.style.color = "")}
-                to=""
-              >
-                <i className={`fab fa-${icon}`}></i>
-              </Link>
-            ))}
+            {["facebook-f", "twitter", "linkedin-in", "instagram"].map(
+              (icon) => (
+                <Link
+                  key={icon}
+                  className="ms-3 text-white-50"
+                  style={{ transition: "color 0.2s" }}
+                  onMouseEnter={(e) =>
+                    (e.target.style.color = "var(--secondary)")
+                  }
+                  onMouseLeave={(e) => (e.target.style.color = "")}
+                  to=""
+                >
+                  <i className={`fab fa-${icon}`}></i>
+                </Link>
+              ),
+            )}
           </div>
         </div>
 
@@ -395,8 +400,8 @@ export default function Navbar() {
               </Link>
               <button
                 className="sk-toggler"
-                onClick={() => setDrawerOpen(true)}
-                aria-label="Open menu"
+                onClick={() => setDrawerOpen((prev) => !prev)}
+                aria-label={drawerOpen ? "Close menu" : "Open menu"}
               >
                 <span />
                 <span />
@@ -441,7 +446,10 @@ export default function Navbar() {
                     color: "var(--dark)",
                   }}
                 >
-                  <i className="fa fa-search" style={{ fontSize: "0.8rem" }}></i>
+                  <i
+                    className="fa fa-search"
+                    style={{ fontSize: "0.8rem" }}
+                  ></i>
                 </button>
 
                 <Link
@@ -508,7 +516,9 @@ export default function Navbar() {
                     <Link to="/profile" className="text-decoration-none">
                       <div
                         className="d-flex align-items-center gap-3 px-3 py-2 mb-2"
-                        style={{ borderBottom: "1px solid rgba(200,64,10,0.1)" }}
+                        style={{
+                          borderBottom: "1px solid rgba(200,64,10,0.1)",
+                        }}
                       >
                         <img
                           src={
@@ -537,7 +547,10 @@ export default function Navbar() {
                             {localStorage.getItem("name") || "Guest"}
                           </div>
                           <div
-                            style={{ fontSize: "0.75rem", color: "var(--gray)" }}
+                            style={{
+                              fontSize: "0.75rem",
+                              color: "var(--gray)",
+                            }}
                           >
                             View profile
                           </div>
@@ -587,19 +600,13 @@ export default function Navbar() {
             </div>
           </nav>
         </div>
-
-      </div>{/* end sk-navbar-fixed */}
+      </div>
+      {/* end sk-navbar-fixed */}
 
       {/* ── Spacer to prevent content hiding under fixed navbar ── */}
       {/* Adjust height to match your top-bar + navbar combined height */}
-      <div
-        className="d-none d-lg-block"
-        style={{ height: "100px" }}
-      />
-      <div
-        className="d-block d-lg-none"
-        style={{ height: "62px" }}
-      />
+      <div className="d-none d-lg-block" style={{ height: "100px" }} />
+      <div className="d-block d-lg-none" style={{ height: "62px" }} />
 
       {/* ── Mobile Drawer Overlay ── */}
       <div

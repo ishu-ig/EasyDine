@@ -59,6 +59,30 @@ import AdminResturent from "./pages/resturent/AdminResturent";
 import AdminCreateResturent from "./pages/resturent/AdminCreateResturent";
 import AdminUpdateResturent from "./pages/resturent/AdminUpdateResturent";
 
+import ResturentAddMaincategory from "./pages/resturentData/maincategory/ResturentAddMaincategory";
+import ResturentMaincategory from "./pages/resturentData/maincategory/ResturentMaincategory";
+
+import ResturentAddSubcategory from "./pages/resturentData/subcategory/ResturentAddSubcategory";
+import ResturentSubcategory from "./pages/resturentData/subcategory/ResturentSubcategory";
+
+import ResturentCreateProduct from "./pages/resturentData/products/ResturentCreateProduct";
+import ResturentProduct from "./pages/resturentData/products/ResturentProduct";
+import ResturentUpdateProduct from "./pages/resturentData/products/ResturentUpdateProduct";
+import ResturentCheckout from "./pages/resturentData/checkout/ResturentCheckout";
+import ResturentBooking from "./pages/resturentData/booking/ResturentBooking";
+import ResturentDashbord from "./pages/resturentData/Dashboard";
+import AccountSetting from "./pages/resturentData/AccountSetting";
+import AssignedOrder from "./pages/deliveryBoyData/AssignedOrder";
+import OrderHistory from "./pages/deliveryBoyData/OrderHistory";
+import DeliveryDashboard from "./pages/deliveryBoyData/DeliveryBoyDasboard";
+// FIX: DeliveryLiveMap was built and linked from the Dashboard's Quick
+// Actions, but never imported or routed — added here.
+import DeliveryLiveMap from "./pages/deliveryBoyData/DeliveryLiveMap";
+import AdminDeliveryBoy from "./pages/deliveryBoy/AdminDeliveryBoy";
+import AdminCreateDeliveryBoy from "./pages/deliveryBoy/AdminCreateDeliveryBoy";
+import AdminUpdateDeliveryBoy from "./pages/deliveryBoy/AdminUpdateDeliveryBoy";
+
+
 // FIX: All public routes listed here must match route paths exactly
 const publicRoutes = ["/login", "/register", "/forgot-password"];
 
@@ -162,8 +186,8 @@ function Shell() {
           {/* Dashboard */}
           {/* FIX: Removed duplicate "/" route — kept only one */}
           <Route path="/" element={<Home />} />
-          <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/update-profile" element={<UpdateProfilePage />} />
+          <Route path="/:role/:_id/profile" element={<ProfilePage />} />
+          <Route path="/:role/:_id/update-profile" element={<UpdateProfilePage />} />
 
           <Route path="/maincategory" element={<AdminMaincategory />} />
           <Route
@@ -228,6 +252,41 @@ function Shell() {
           <Route path="/user" element={<AdminUser />} />
           <Route path="/user/create" element={<AdminCreateUser />} />
           <Route path="/user/update/:_id" element={<AdminUpdateUser />} />
+
+{/* User Routes */}
+          <Route path="/deliveryBoy" element={<AdminDeliveryBoy />} />
+          <Route path="/deliveryBoy/create" element={<AdminCreateDeliveryBoy />} />
+          <Route path="/deliveryBoy/update/:_id" element={<AdminUpdateDeliveryBoy />} />
+
+
+          {/* User Routes */}
+          <Route path="/resturentMaincategory/:role/:_id/add" element={<ResturentAddMaincategory />} />
+          <Route path="/resturentMaincategory/:role/:_id" element={<ResturentMaincategory />} />
+
+          {/* User Routes */}
+          <Route path="/resturentSubcategory/:role/:_id/add" element={<ResturentAddSubcategory />} />
+          <Route path="/resturentSubcategory/:role/:_id" element={<ResturentSubcategory />} />
+
+           <Route path="/resturentProduct/:role/:_id/create" element={<ResturentCreateProduct />} />
+          <Route path="/resturentProduct/:role/:_id" element={<ResturentProduct />} />
+          <Route path="/resturentProduct/:role/:_id/update/:_productId" element={<ResturentUpdateProduct />} />
+
+ <Route path="/resturentCheckout/:role/:_id" element={<ResturentCheckout />} />
+ <Route path="/:role/:_id" element={<ResturentDashbord />} />
+  <Route path="/:role/setting" element={<AccountSetting />} />
+  <Route path="/resturentBooking/:role/:_id" element={<ResturentBooking />} />
+
+    <Route path="/:role/:_id/orders" element={<AssignedOrder />} />
+    <Route path="/:role/:_id/history" element={<OrderHistory />} />
+    {/* FIX: registered the live-tracking map page — linked per-order from
+        Assigned Orders' "Track" action. The plain /live-map path (no
+        orderId) still works as a fallback that auto-picks the active order. */}
+    <Route path="/:role/:_id/live-map" element={<DeliveryLiveMap />} />
+    <Route path="/:role/:_id/live-map/:orderId" element={<DeliveryLiveMap />} />
+    <Route path="/deliveryBoy/:_id/dashboard" element={<DeliveryDashboard />} />
+
+
+
 
 {/* Resturent Routes */}
                     <Route path="/resturent" element={<AdminResturent />} />

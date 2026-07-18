@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getBooking } from '../Redux/ActionCreators/BookingActionCreators';
-import HeroSection from '../Components/HeroSection';
+
 
 /* ── Detail row used in the confirmation card ── */
 function DetailRow({ icon, label, value, valueStyle }) {
@@ -102,7 +102,7 @@ export default function ResturentBookingPage() {
         .rbp-back:hover { background: rgba(200,64,10,0.1) !important; border-color:var(--primary) !important; }
       `}</style>
 
-      <HeroSection title="Booking Confirmation" />
+      {/* <HeroSection title="Booking Confirmation" /> */}
 
       <div style={{ background: 'var(--light)', padding: '60px 0 80px' }}>
         <div className="container">

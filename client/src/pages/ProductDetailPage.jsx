@@ -1,18 +1,60 @@
-import React, { useEffect, useState } from 'react'
-import HeroSection from '../Components/HeroSection'
-import { useNavigate, useParams } from 'react-router-dom'
+import React, { useEffect, useState, useMemo } from 'react'
+import { useNavigate, useParams, Link } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { getProduct } from "../Redux/ActionCreators/ProductActionCreators"
-import { createCart, getCart } from "../Redux/ActionCreators/CartActionCreators"
+import { createCart, deleteCart, getCart, } from "../Redux/ActionCreators/CartActionCreators"
 import { createWishlist, getWishlist } from "../Redux/ActionCreators/WishlistActionCreators"
+import { getResturent } from "../Redux/ActionCreators/ResturentActionCreators"
 import CategorySlider from '../Components/CategorySlider'
 
 const SERVER = process.env.REACT_APP_BACKEND_SERVER
 
+/*
+ * ── Variant helper ──────────────────────────────────────────────────
+ * Product schema no longer carries flat `basePrice` / `finalPrice`
+ * fields — price now lives per-variant (`Half` / `Full`), each with
+ * its own `price`, `finalPrice` and `available` flag, plus one shared
+ * `discount` on the product itself.
+ *
+ * Default display rule: prefer "Half" if it exists and is available,
+ * otherwise fall back to "Full". If neither is available, fall back to
+ * whichever variant exists so the UI still has a price to show.
+ */
+function getDefaultVariant(product) {
+  if (!product?.variants?.length) return null
+  const half = product.variants.find(v => v.name === 'Half')
+  const full = product.variants.find(v => v.name === 'Full')
+  if (half && half.available) return half
+  if (full && full.available) return full
+  return half || full || product.variants[0] || null
+}
+
+/*
+ * Reads the restaurant's open/closed state. This has been named
+ * inconsistently across the app: the booking/reservation pages
+ * (Resturent listing, ResturentDetailPage) use a `status` boolean,
+ * while the menu/product side of the app has used `isOpen` / `isopen`.
+ * A restaurant marked closed via ANY of these fields must be treated as
+ * closed here too. A field that's simply absent (undefined/null)
+ * doesn't count against it.
+ */
+function isRestaurantOpen(r) {
+  if (!r) return true
+  const flags = [r.status, r.isOpen, r.isopen].filter(
+    (v) => v !== undefined && v !== null,
+  )
+  if (flags.length === 0) return true // no flag set on this record → assume open
+  return flags.every((v) => v !== false)
+}
+
 /* ─── inline styles ─────────────────────────────────────── */
 const styles = {
   pageWrapper:        { background: 'var(--light)', minHeight: '100vh' },
-  section:            { padding: '64px 0 80px' },
+  breadcrumbBar:       { background: '#fff', borderBottom: '1px solid var(--border)', padding: '16px 0' },
+  breadcrumbInner:     { display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.82rem', color: 'var(--gray)' },
+  breadcrumbLink:      { color: 'var(--gray)', textDecoration: 'none', transition: 'color 0.15s' },
+  breadcrumbCurrent:   { color: 'var(--primary)', fontWeight: 600, maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  section:            { padding: '40px 0 80px' },
   galleryWrapper:     { position: 'sticky', top: '100px', display: 'flex', flexDirection: 'column', gap: '12px' },
   mainImageContainer: { position: 'relative', borderRadius: 'var(--radius)', overflow: 'hidden', background: '#fff', boxShadow: 'var(--shadow-lg)', cursor: 'zoom-in', aspectRatio: '4/3' },
   mainImage:          { width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 0.5s cubic-bezier(0.4,0,0.2,1)' },
@@ -33,8 +75,10 @@ const styles = {
   lightboxClose:      { position: 'fixed', top: '24px', right: '28px', width: '44px', height: '44px', borderRadius: '50%', background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', fontSize: '1.1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', transition: 'background 0.2s' },
   detailCard:         { background: '#fff', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow-md)', padding: '40px' },
   dishName:           { fontFamily: "'Playfair Display', serif", fontWeight: 900, fontSize: '2.2rem', lineHeight: 1.15, color: 'var(--dark)', marginBottom: '6px' },
-  restaurantLine:     { display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--gray)', fontSize: '0.88rem', marginBottom: '24px' },
+  restaurantLine:     { display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--gray)', fontSize: '0.88rem', marginBottom: '24px', flexWrap: 'wrap' },
   restaurantIcon:     { color: 'var(--primary)', fontSize: '0.85rem' },
+  closedTag:          { display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 10px', borderRadius: 50, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#ef4444', fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' },
+  closedNotice:       { display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderRadius: 'var(--radius-sm)', background: 'rgba(239,68,68,0.07)', border: '1px solid rgba(239,68,68,0.25)', color: '#ef4444', fontSize: '0.85rem', fontWeight: 600, marginBottom: 24 },
   divider:            { height: 1, background: 'var(--border)', margin: '24px 0' },
   pillRow:            { display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '24px' },
   pill:               { display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '5px 14px', borderRadius: '50px', fontSize: '0.78rem', fontWeight: 600, background: 'rgba(200,64,10,0.07)', color: 'var(--primary)', border: '1px solid rgba(200,64,10,0.15)' },
@@ -85,6 +129,23 @@ function StarDisplay({ value }) {
   )
 }
 
+/* ─── Breadcrumb header (replaces HeroSection) ───────────── */
+// function ProductBreadcrumb({ dishName }) {
+//   return (
+//     <div style={styles.breadcrumbBar}>
+//       <div className="container-xxl">
+//         <div style={styles.breadcrumbInner}>
+//           <Link to="/" style={styles.breadcrumbLink} className="pdp-crumb-link">Home</Link>
+//           <i className="fa fa-chevron-right" style={{ fontSize: '0.6rem' }} />
+//           <Link to="/product" style={styles.breadcrumbLink} className="pdp-crumb-link">Products</Link>
+//           <i className="fa fa-chevron-right" style={{ fontSize: '0.6rem' }} />
+//           <span style={styles.breadcrumbCurrent}>{dishName || 'Loading…'}</span>
+//         </div>
+//       </div>
+//     </div>
+//   )
+// }
+
 /* ─── Main Component ─────────────────────────────────────── */
 export default function ProductDetailPage() {
   const { _id }   = useParams()
@@ -94,15 +155,18 @@ export default function ProductDetailPage() {
   const ProductStateData  = useSelector(s => s.ProductStateData)
   const CartStateData     = useSelector(s => s.CartStateData)
   const WishlistStateData = useSelector(s => s.WishlistStateData)
+  const ResturentStateData = useSelector(s => s.ResturentStateData)
 
   // ── Product & gallery state
   const [data, setData]               = useState({})
   const [relatedProduct, setRelated]  = useState([])
   const [qty, setQty]                 = useState(1)
+  const [selectedVariantName, setSelectedVariantName] = useState(null)
   const [activeThumb, setActiveThumb] = useState(0)
   const [lightboxOpen, setLightbox]   = useState(false)
+  const [cartLoading, setCartLoading] = useState(false)
 
-  // ── FIX: unified, correctly-named review state
+  // ── review state
   const [reviewRating, setReviewRating]   = useState(5)
   const [reviewComment, setReviewComment] = useState('')
   const [reviewLoading, setReviewLoading] = useState(false)
@@ -118,6 +182,7 @@ export default function ProductDetailPage() {
     if (ProductStateData.length) {
       const item = ProductStateData.find(x => x._id === _id)
       setData(item || {})
+      setSelectedVariantName(getDefaultVariant(item)?.name || null)
       setRelated(
         ProductStateData.filter(
           x => x.active && x.maincategory?.name === item?.maincategory?.name && x._id !== _id
@@ -129,6 +194,16 @@ export default function ProductDetailPage() {
   /* ── Load cart & wishlist ──────────────────────────────── */
   useEffect(() => { dispatch(getCart()) },     [dispatch])
   useEffect(() => { dispatch(getWishlist()) }, [dispatch])
+
+  /*
+   * ── Load full restaurant list ──────────────────────────────────────
+   * `data.resturent` (as populated on the product) may only carry
+   * `{ _id, name }`, without `status` / `isOpen` — relying on it alone
+   * would silently treat every restaurant as open. ResturentStateData
+   * holds the FULL restaurant records, so we fetch it here and look the
+   * dish's restaurant up by id below.
+   */
+  useEffect(() => { dispatch(getResturent()) }, [dispatch])
 
   /* ── Submit review ─────────────────────────────────────── */
   const submitReview = async () => {
@@ -176,21 +251,119 @@ export default function ProductDetailPage() {
     }
   }
 
+  /* ── Restaurant open/closed state for this dish ─────────────────── */
+  const fullRestaurant = useMemo(() => {
+    const rid = data?.resturent?._id || data?.resturent
+    if (!rid || !ResturentStateData?.length) return null
+    return ResturentStateData.find(r => r._id === rid) || null
+  }, [data, ResturentStateData])
+
+  // Prefer the full record from ResturentStateData; fall back to
+  // whatever's on data.resturent if the full list hasn't loaded yet.
+  const isRestaurantClosed = !isRestaurantOpen(fullRestaurant || data?.resturent)
+
   /* ── Cart & Wishlist helpers ───────────────────────────── */
-  function addToCart() {
-    if (localStorage.getItem('login')) {
-      const exists = CartStateData.find(
-        x => x.product._id === _id && x.user?._id === localStorage.getItem('userid')
-      )
-      if (!exists) {
-        dispatch(createCart({ user: localStorage.getItem('userid'), product: data._id, qty, total: data.finalPrice * qty }))
-      }
-      navigate('/cart')
-    } else {
-      alert('Login to add items to your cart')
-      navigate('/login')
-    }
+
+  /*
+   * FIX: `x.product._id` was accessed without optional chaining. If any
+   * cart item has an unpopulated / deleted product reference, this threw
+   * "Cannot read properties of undefined (reading '_id')" and silently
+   * killed the click handler before dispatch(createCart(...)) ever ran.
+   *
+   * FIX: dispatch(createCart(...)) wasn't awaited, so navigate('/cart')
+   * fired regardless of whether the request actually succeeded — a failed
+   * create would still land you on an unchanged cart page, looking like
+   * "add to cart does nothing."
+   *
+   * FIX: guarded against clicking before the product has finished loading
+   * (data._id undefined), which would have created a cart entry with an
+   * undefined product.
+   *
+   * FIX: guarded against ordering from a closed restaurant — the button
+   * is disabled in the UI, but this blocks the action even if it's
+   * triggered some other way (e.g. stale click, keyboard, etc).
+   */
+  async function addToCart() {
+  if (!data?._id) return;
+  if (isRestaurantClosed) {
+    alert("This restaurant is currently closed and not accepting orders.");
+    return;
   }
+  if (!activeVariant || activeVariant.available === false) {
+    alert("This option is currently unavailable.");
+    return;
+  }
+
+  if (!localStorage.getItem("login")) {
+    alert("Login to add items to your cart");
+    navigate("/login");
+    return;
+  }
+
+  const userId = localStorage.getItem("userid");
+
+  // Only logged-in user's cart
+  const userCart = CartStateData.filter(
+    (item) =>
+      String(item.user?._id || item.user) === String(userId)
+  );
+
+  // Check same product
+  const productExists = userCart.some(
+    (item) =>
+      String(item.product?._id || item.product) === String(data._id)
+  );
+
+  if (productExists) {
+    navigate("/cart");
+    return;
+  }
+
+  // Current product restaurant name
+  const currentRestaurantName = data.resturent?.name;
+
+  // Existing cart restaurant name
+  const existingRestaurantName =
+    userCart[0]?.product?.resturent?.name;
+
+  setCartLoading(true);
+
+  try {
+    // Cart has products from DIFFERENT restaurant
+    if (
+      userCart.length > 0 &&
+      existingRestaurantName !== currentRestaurantName
+    ) {
+      // Delete all existing cart products
+      for (const item of userCart) {
+        await dispatch(
+          deleteCart({
+            _id: item._id,
+          })
+        );
+      }
+    }
+
+    // Add new product
+    await dispatch(
+  createCart({
+    user: userId,
+    product: data._id,
+    variant: activeVariant?.name,
+    qty,
+    total: (activeVariant?.finalPrice || 0) * qty,
+  })
+);
+
+    navigate("/cart");
+
+  } catch (error) {
+    console.error("Add to cart error:", error);
+    alert("Could not add this item to your cart.");
+  } finally {
+    setCartLoading(false);
+  }
+}
 
   function addToWishlist() {
     if (localStorage.getItem('login')) {
@@ -228,7 +401,9 @@ const images = (() => {
   const activeImage = images[activeThumb] || mainPicUrl
   const hasMultiple = images.length > 1
 
-  // ── FIX: derive comments from data.reviews
+  const activeVariant =
+    data?.variants?.find(v => v.name === selectedVariantName) || getDefaultVariant(data)
+
   const comments = data?.reviews || []
 
   /* ── Average rating ────────────────────────────────────── */
@@ -243,13 +418,16 @@ const images = (() => {
         @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(1.3)} }
         @keyframes lightboxIn { from{opacity:0;transform:scale(0.94)} to{opacity:1;transform:scale(1)} }
         .pdp-cart-btn:hover  { background:var(--accent)!important; transform:translateY(-2px); box-shadow:0 8px 28px rgba(28,16,9,0.22)!important }
+        .pdp-cart-btn:disabled { opacity:0.65; cursor:not-allowed; transform:none!important }
         .pdp-wish-btn:hover  { background:rgba(200,64,10,0.08)!important; border-color:var(--primary)!important; transform:scale(1.08) }
         .pdp-qty-btn:hover   { background:rgba(200,64,10,0.08)!important }
+        .pdp-qty-btn:disabled { opacity:0.4; cursor:not-allowed }
         .pdp-thumb:hover img { transform:scale(1.08) }
         .pdp-zoom-btn:hover  { background:var(--primary)!important; color:#fff!important; transform:scale(1.1) }
         .pdp-main-img:hover  { transform:scale(1.04) }
         .pdp-lightbox-img    { animation:lightboxIn 0.3s cubic-bezier(0.4,0,0.2,1) }
         .pdp-close-btn:hover { background:rgba(255,255,255,0.22)!important }
+        .pdp-crumb-link:hover{ color:var(--primary)!important }
         .comment-card        { transition:transform 0.2s, box-shadow 0.2s }
         .comment-card:hover  { transform:translateY(-3px); box-shadow:var(--shadow-md)!important }
         .review-submit-btn:hover { background:var(--accent)!important; transform:translateY(-1px) }
@@ -281,7 +459,7 @@ const images = (() => {
         </div>
       )}
 
-      <HeroSection title={`Dish — ${data.name || '...'}`} />
+      {/* <ProductBreadcrumb dishName={data?.name} /> */}
 
       <div style={styles.pageWrapper}>
         <div style={styles.section}>
@@ -291,7 +469,13 @@ const images = (() => {
               {/* ── Gallery column ── */}
               <div className="col-lg-5">
                 <div style={styles.galleryWrapper}>
-                  <div style={styles.mainImageContainer} onClick={() => setLightbox(true)}>
+                  <div
+                    style={{
+                      ...styles.mainImageContainer,
+                      filter: isRestaurantClosed ? 'grayscale(0.5)' : 'none',
+                    }}
+                    onClick={() => setLightbox(true)}
+                  >
                     <img
                       src={activeImage}
                       alt={data?.name || 'Dish'}
@@ -300,11 +484,13 @@ const images = (() => {
                     />
                     <div style={styles.imageGradient} />
                     <div style={styles.badgeStrip}>
-                      <span style={styles.availBadge(data?.availability)}>
-                        <span style={styles.dot(data?.availability)} />
-                        {data?.availability ? 'Available Now' : 'Unavailable'}
+                      <span style={styles.availBadge(data?.availability && !isRestaurantClosed)}>
+                        <span style={styles.dot(data?.availability && !isRestaurantClosed)} />
+                        {isRestaurantClosed
+                          ? 'Restaurant Closed'
+                          : (data?.availability ? 'Available Now' : 'Unavailable')}
                       </span>
-                      {data?.discount > 0 && (
+                      {data?.discount > 0 && !isRestaurantClosed && (
                         <span style={styles.discountFloatBadge}>
                           <i className="fa fa-tag me-1" style={{ fontSize: '0.7rem' }} />
                           {data.discount}% OFF
@@ -364,6 +550,12 @@ const images = (() => {
                   <div style={styles.restaurantLine}>
                     <i className="fa fa-store" style={styles.restaurantIcon} />
                     <span>{data?.resturent?.name || 'Restaurant'}</span>
+                    {isRestaurantClosed && (
+                      <span style={styles.closedTag}>
+                        <i className="fa fa-clock" style={{ fontSize: '0.65rem' }} />
+                        Closed
+                      </span>
+                    )}
                     {avgRating && (
                       <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
                         <StarDisplay value={Math.round(Number(avgRating))} />
@@ -373,6 +565,14 @@ const images = (() => {
                       </span>
                     )}
                   </div>
+
+                  {isRestaurantClosed && (
+                    <div style={styles.closedNotice}>
+                      <i className="fa fa-circle-exclamation" style={{ fontSize: '1rem' }} />
+                      This restaurant is currently closed. You can still view the
+                      dish, but ordering is unavailable right now.
+                    </div>
+                  )}
 
                   <div style={styles.pillRow}>
                     {data?.maincategory?.name && (
@@ -389,25 +589,56 @@ const images = (() => {
 
                   <div style={styles.divider} />
 
+                  {data?.variants?.length > 1 && (
+                    <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+                      {data.variants.map(v => (
+                        <button
+                          key={v.name}
+                          type="button"
+                          disabled={v.available === false || isRestaurantClosed}
+                          onClick={() => setSelectedVariantName(v.name)}
+                          style={{
+                            padding: '6px 16px',
+                            borderRadius: 50,
+                            fontSize: '0.82rem',
+                            fontWeight: 700,
+                            cursor: (v.available === false || isRestaurantClosed) ? 'not-allowed' : 'pointer',
+                            opacity: (v.available === false || isRestaurantClosed) ? 0.45 : 1,
+                            border: selectedVariantName === v.name
+                              ? '2px solid var(--primary)'
+                              : '2px solid var(--border)',
+                            background: selectedVariantName === v.name
+                              ? 'rgba(200,64,10,0.08)'
+                              : '#fff',
+                            color: selectedVariantName === v.name ? 'var(--primary)' : 'var(--dark)',
+                          }}
+                        >
+                          {v.name}{v.available === false ? ' (Unavailable)' : ''}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
                   <div style={styles.priceBlock}>
                     <span style={styles.finalPrice} className="pdp-final-price">
-                      &#8377;{data?.finalPrice}
+                      &#8377;{activeVariant?.finalPrice ?? 0}
                     </span>
-                    {data?.basePrice !== data?.finalPrice && (
-                      <span style={styles.basePrice}>&#8377;{data?.basePrice}</span>
+                    {activeVariant?.price !== activeVariant?.finalPrice && (
+                      <span style={styles.basePrice}>&#8377;{activeVariant?.price}</span>
                     )}
                     {data?.discount > 0 && (
                       <span style={styles.discountBadge}>{data.discount}% OFF</span>
                     )}
                   </div>
 
-                  <div style={styles.actionRow}>
+                  <div style={{ ...styles.actionRow, opacity: isRestaurantClosed ? 0.7 : 1 }}>
                     <div style={styles.qtyBox}>
                       <button
                         className="pdp-qty-btn"
                         style={styles.qtyBtn}
                         onClick={() => setQty(p => Math.max(1, p - 1))}
                         aria-label="Decrease quantity"
+                        disabled={isRestaurantClosed}
                       >
                         <i className="fa fa-minus" style={{ fontSize: '0.8rem' }} />
                       </button>
@@ -417,15 +648,28 @@ const images = (() => {
                         style={styles.qtyBtn}
                         onClick={() => setQty(p => p + 1)}
                         aria-label="Increase quantity"
+                        disabled={isRestaurantClosed}
                       >
                         <i className="fa fa-plus" style={{ fontSize: '0.8rem' }} />
                       </button>
                     </div>
 
-                    <button className="pdp-cart-btn" style={styles.cartBtn} onClick={addToCart}>
-                      <i className="fa fa-shopping-cart" />
-                      Add to Cart
-                      {qty > 1 && (
+                    <button
+                      className="pdp-cart-btn"
+                      style={styles.cartBtn}
+                      onClick={addToCart}
+                      disabled={cartLoading || !data?._id || isRestaurantClosed}
+                      title={isRestaurantClosed ? 'Restaurant is currently closed' : undefined}
+                    >
+                      {cartLoading ? (
+                        <i className="fa fa-spinner fa-spin" />
+                      ) : (
+                        <i className={`fa ${isRestaurantClosed ? 'fa-store-slash' : 'fa-shopping-cart'}`} />
+                      )}
+                      {cartLoading
+                        ? 'Adding…'
+                        : (isRestaurantClosed ? 'Restaurant Closed' : 'Add to Cart')}
+                      {!cartLoading && !isRestaurantClosed && qty > 1 && (
                         <span style={{ background: 'rgba(255,255,255,0.25)', borderRadius: '50px', padding: '1px 10px', fontSize: '0.8rem' }}>
                           × {qty}
                         </span>
@@ -530,7 +774,6 @@ const images = (() => {
                       Write a Review
                     </h5>
 
-                    {/* ── FIX: use reviewSuccess / reviewError ── */}
                     {reviewSuccess && (
                       <div style={{ background: 'rgba(22,163,74,0.1)', border: '1px solid rgba(22,163,74,0.25)', borderRadius: 8, padding: '10px 14px', fontSize: '0.85rem', color: '#16a34a', marginBottom: 16 }}>
                         <i className="fa fa-check-circle me-2" />{reviewSuccess}
@@ -546,7 +789,6 @@ const images = (() => {
                       <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--gray)', marginBottom: 8 }}>
                         Your Rating
                       </label>
-                      {/* ── FIX: use reviewRating / setReviewRating ── */}
                       <StarPicker value={reviewRating} onChange={setReviewRating} />
                     </div>
 
@@ -554,7 +796,6 @@ const images = (() => {
                       <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--gray)', marginBottom: 8 }}>
                         Your Review
                       </label>
-                      {/* ── FIX: use reviewComment / setReviewComment / setReviewError ── */}
                       <textarea
                         value={reviewComment}
                         onChange={e => { setReviewComment(e.target.value); setReviewError('') }}
@@ -564,7 +805,6 @@ const images = (() => {
                       />
                     </div>
 
-                    {/* ── FIX: use submitReview / reviewLoading ── */}
                     <button
                       className="review-submit-btn"
                       onClick={submitReview}

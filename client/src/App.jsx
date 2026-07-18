@@ -24,12 +24,14 @@ import OrderPage from './pages/OrderPage'
 import OrderDetailPage from './pages/OrderDetailPage'
 import ResturentBookingPage from './pages/ResturentBookingPage'
 import BookingPage from './pages/BookingPage'
-import ForgetPasswordPage1 from './pages/ForgetPasswordPage1'
-import ForgetPasswordPage2 from './pages/ForgetPasswordPage2'
-import ForgetPasswordPage3 from './pages/ForgetPasswordPage3'
 import Payment from './pages/Payment'
 import BookingDetailPage from './pages/BookingDetailPage'
 import FeatureDetail from './pages/FeatureDetailPage'
+import ForgetPasswordPage from './pages/ForgetPasswordPage'
+import ResturentProductPage from './pages/ResturentProductPage'
+import ResturentProductShowPage from './pages/ResturentProductShowPage'
+import AddressPages from './pages/AddressPages'
+import LiveOrderTrackingPage from './pages/LiveOrderTrackingPage'
 
 
 
@@ -52,7 +54,9 @@ export default function App() {
           <Route path='/about' element={<AboutPage />} />
           <Route path='/product' element={<ProductPage />} />
           <Route path='/product/:_id' element={<ProductDetailPage />} />
-          <Route path='/resturent' element={<ResturentPage />} />
+          <Route path='/resturentProduct' element={<ResturentProductPage />} />
+          <Route path='/resturentProduct/product' element={<ResturentProductShowPage />} />
+          <Route path='/dining' element={<ResturentPage />} />
           <Route path='/resturent/:_id' element={<ResturentDetailPage />} />
           <Route path='/confirmationBooking/:_id' element={<ResturentBookingPage />} />
           <Route path='/booking' element={<BookingPage />} />
@@ -65,13 +69,14 @@ export default function App() {
           <Route path='/signup' element={<SignupPage />} />
           <Route path='/profile' element={<ProfilePage />} />
           <Route path='/update-profile' element={<UpdateProfilePage />} />
-          <Route path='/forgetPassword-1' element={<ForgetPasswordPage1 />} />
-          <Route path='/forgetPassword-2' element={<ForgetPasswordPage2 />} />
-          <Route path='/forgetPassword-3' element={<ForgetPasswordPage3 />} />
+          <Route path='/forgetPassword' element={<ForgetPasswordPage />} />
           <Route path='/payment/:type/:_id' element={<Payment />} />
+          <Route path='/order-detail/:_id/track' element={<LiveOrderTrackingPage />} />
+          
 
 
           <Route path='/cart' element={<CartPage />} />
+          <Route path='/address' element={<AddressPages />} />
           <Route path='/checkout' element={<CheckoutPage />} />
           <Route path='/confirmation' element={<ConfirmationPage />} />
           <Route path='/order' element={<OrderPage />} />

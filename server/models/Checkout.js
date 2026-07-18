@@ -10,6 +10,11 @@ const CheckoutSchema = new mongoose.Schema({
         type: String,
         default: "Order Is Placed"
     },
+    resturent: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Resturent",
+        required: [true, "Resturent Is Mendatory"]
+    },
     paymentMode: {
         type: String,
         default: "COD"
@@ -32,15 +37,31 @@ const CheckoutSchema = new mongoose.Schema({
     },
     deliveryBoy: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
+        ref: "DeliveryBoy",
+    },
+    // ── Per-order acceptance ────────────────────────────────────────────────
+    // True once the assigned delivery boy has confirmed (from Assigned
+    // Orders → Accept modal) that they're taking this order. Distinct from
+    // DeliveryBoy.isaccept, which is an admin-side account approval flag.
+    isaccept: {
+        type: Boolean,
+        default: false
     },
     rppid: {
         type: String,
         default: ""
+    },
+    // ── Live delivery-boy location for THIS order ──────────────────────────
+    // Updated on every GPS tick via the partner:locationUpdate socket event
+    // while the delivery boy is actively in this order's room.
+    currentLocation: {
+        lat: { type: Number, default: null },
+        lng: { type: Number, default: null },
+        updatedAt: { type: Date, default: null }
     },
     products: []
 }, { timestamps: true })
 
 const Checkout = new mongoose.model("Checkout", CheckoutSchema)
 
-module.exports = Checkout 
+module.exports = Checkout

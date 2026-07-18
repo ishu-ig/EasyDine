@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 
 export default function Profile({ title }) {
     const [data, setData] = useState({});
+    const [defaultAddress, setDefaultAddress] = useState(null);
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -18,6 +19,23 @@ export default function Profile({ title }) {
             if (response.data) setData(response.data);
             else navigate("/login");
         })();
+
+      
+        (async () => {
+            try {
+                const userId = localStorage.getItem("userid");
+                let response = await fetch(`${process.env.REACT_APP_BACKEND_SERVER}/api/address/user/${userId}`, {
+                    headers: { authorization: localStorage.getItem("token") }
+                });
+                response = await response.json();
+                if (response.result === "Done") {
+                    const found = (response.data || []).find((a) => a.isDefault);
+                    setDefaultAddress(found || null);
+                }
+            } catch (error) {
+                // Non-fatal — the rest of the profile still renders without it.
+            }
+        })();
     }, [navigate]);
 
     const isCheckout = title === "Checkout";
@@ -30,15 +48,19 @@ export default function Profile({ title }) {
         gap: '12px'
     };
 
+    const addressLine = defaultAddress
+        ? `${defaultAddress.address}${defaultAddress.city ? `, ${defaultAddress.city}` : ''}`
+        : null;
+
     const fields = [
         { label: 'Full Name', value: data.name, icon: 'fa-user' },
         ...(!isCheckout ? [{ label: 'Username', value: data.username, icon: 'fa-at' }] : []),
         { label: 'Email Address', value: data.email, icon: 'fa-envelope' },
         { label: 'Phone', value: data.phone, icon: 'fa-phone' },
-        { label: 'Address', value: data.address, icon: 'fa-map-marker-alt' },
-        { label: 'State', value: data.state, icon: 'fa-flag' },
-        { label: 'City', value: data.city, icon: 'fa-city' },
-        { label: 'PIN Code', value: data.pin, icon: 'fa-hashtag' },
+        { label: 'Address', value: addressLine, icon: 'fa-map-marker-alt' },
+        { label: 'State', value: defaultAddress?.state, icon: 'fa-flag' },
+        { label: 'City', value: defaultAddress?.city, icon: 'fa-city' },
+        { label: 'PIN Code', value: defaultAddress?.pin, icon: 'fa-hashtag' },
     ];
 
     return (
@@ -236,7 +258,7 @@ export default function Profile({ title }) {
                                         }}
                                     >
                                         <i className="fa fa-map-marker-alt" style={{ fontSize: '11px' }}></i>
-                                        {data.city || 'No city'}{data.state ? `, ${data.state}` : ''}
+                                        {defaultAddress?.city || 'No city'}{defaultAddress?.state ? `, ${defaultAddress.state}` : ''}
                                     </div>
                                 </div>
                             </div>
@@ -249,7 +271,7 @@ export default function Profile({ title }) {
                                     {isCheckout ? 'Delivery Details' : 'Personal Information'}
                                 </h6>
                                 <Link
-                                    to="/update-profile"
+                                    to={isCheckout ? "/addresses" : "/update-profile"}
                                     style={{
                                         display: 'inline-flex', alignItems: 'center', gap: '6px',
                                         background: 'rgba(200,64,10,0.08)', color: '#C8400A',

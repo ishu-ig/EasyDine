@@ -1,38 +1,74 @@
-const express = require("express")
-const cors = require("cors")
-const path = require('path')
-require("dotenv").config()
+const express = require("express");
+const cors = require("cors");
+const path = require("path");
+const http = require("http");
+const { Server } = require("socket.io");
 
-require("./db_connect")
+require("dotenv").config();
+require("./db_connect");
 
-const Router = require("./routes/index")
-const app = express()
+const app = express();
+const server = http.createServer(app);
 
-var whitelist = ['http://localhost:3000', 'http://localhost:8000', 'http://localhost:4000','https://easy-dineadmin.vercel.app','https://easydine-86b9.onrender.com'] 
-var corsOptions = {
+const Router = require("./routes/index");
+
+// ---------------- CORS ----------------
+
+const whitelist = [
+    "http://localhost:3000",
+    "http://localhost:4000",
+    "http://localhost:8000",
+    "https://easy-dineadmin.vercel.app",
+    "https://easydine-86b9.onrender.com"
+];
+
+const corsOptions = {
     origin: function (origin, callback) {
-        // console.log("Origin",origin)
-        if (whitelist.includes(origin) !== -1) {
-            callback(null, true)
+
+        if (!origin || whitelist.includes(origin)) {
+            callback(null, true);
         } else {
-            callback(new Error('CORS Error, You Are not authenciated to access this api'))
+            callback(new Error("CORS Error"));
         }
+    },
+    credentials: true
+};
+
+app.use(cors(corsOptions));
+app.use(express.json());
+
+// ---------------- Socket.IO ----------------
+
+const io = new Server(server, {
+    cors: {
+        origin: whitelist,
+        methods: ["GET", "POST"],
+        credentials: true
     }
-}
-app.use(cors(corsOptions))
+});
 
+// Make io available inside controllers/routes
+app.set("io", io);
 
+// Initialize tracking socket
+require("./socket/trackingSocket")(io);
 
-app.use(express.json())                     //used to parse incomming json data
+// ---------------- Routes ----------------
 
-app.use("/api",Router)
+app.use("/api", Router);
 
-// Serve React frontend
-app.use("", express.static(path.join(__dirname, "client/build")));
-app.get("/*", (req, res) => {
+// ---------------- React Build ----------------
+
+app.use(express.static(path.join(__dirname, "client/build")));
+
+app.get("*", (req, res) => {
     res.sendFile(path.join(__dirname, "client/build", "index.html"));
 });
 
+// ---------------- Start Server ----------------
 
-let port = process.env.PORT || 8000
-app.listen(port, console.log(`Server is Running at http://localhost:8000`))
+const PORT = process.env.PORT || 8000;
+
+server.listen(PORT, () => {
+    console.log(`Server Running on http://localhost:${PORT}`);
+});

@@ -107,7 +107,7 @@ export default function AdminCreateUser() {
                             <p className="eyebrow mb-1">Management</p>
                             <h1 className="h3 mb-1">Add User</h1>
                             <p className="text-muted mb-0">
-                                Create a new Admin or Super Admin user.
+                                Create a new Admin or delivery boy.
                             </p>
                         </div>
                     </div>
@@ -228,7 +228,6 @@ export default function AdminCreateUser() {
                                         onChange={getInputData}
                                     >
                                         <option value="Admin">Admin</option>
-                                        <option value="SuperAdmin">Super Admin</option>
                                         <option value="Delivery Boy">Delivery Boy</option>
                                     </select>
                                 </div>

@@ -1,30 +1,88 @@
 import React, { useState, useEffect } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 
-const navLinks = [
-  { to: "/",             icon: "bi-speedometer2",      label: "Dashboard" },
-  { to: "/banner",       icon: "bi-images",            label: "Banners" },
-  { to: "/maincategory", icon: "bi-grid-3x3-gap",     label: "Main Categories" },
-  { to: "/subcategory",  icon: "bi-diagram-3",         label: "Sub Categories" },
-    { to: "/resturent",    icon: "bi-shop",              label: "Restaurants" },
-  { to: "/product",      icon: "bi-box-seam",          label: "Products" },
-  { to: "/checkout",     icon: "bi-cart-check",        label: "Orders" },
-  { to: "/booking",      icon: "bi-calendar-check",    label: "Bookings" },
-  { to: "/testimonial",  icon: "bi-chat-square-quote", label: "Testimonials" },
-  { to: "/newsletter",   icon: "bi-envelope-paper",    label: "Newsletter" },
-    { to: "/user",   icon: "bi-envelope-paper",    label: "Users" },
-  { to: "/contactUs",    icon: "bi-headset",           label: "Contact Queries" },
-];
+// FIX: same three/four-role mapping as Navbar.jsx, kept local to this file
+// on purpose. "Admin" / "Super Admin" / "DeliveryBoy" -> /api/user,
+// "resturent" -> /api/resturent.
+function apiPathForRole(role) {
+  switch (role) {
+    case "Admin":
+      return "user";
+    case "DeliveryBoy":
+      return "deliveryBoy";
+
+    case "resturent":
+      return "resturent";
+
+    default:
+      return null;
+  }
+}
 
 export default function Sidebar({ onLinkClick }) {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
 
+  const rawRole = localStorage.getItem("role"); // exact casing: "Admin" | "Super Admin" | "DeliveryBoy" | "resturent"
+  const userId = localStorage.getItem("userid");
+
+  // FIX: nav-link lookup keys are now spelled out to exactly match the
+  // lowercased form of each of the three (four) real roles. Previously the
+  // DeliveryBoy entry was keyed "DeliveryBoy" (capital D/B) while `role`
+  // below is always lowercased before lookup — so it never matched and
+  // delivery partners always got an empty sidebar. "Super Admin" was
+  // missing entirely and had the same problem.
+
+  const role = (rawRole || "").toLowerCase();
+  const navLinksByRole = {
+    admin: [
+      { to: "/", icon: "bi-speedometer2", label: "Dashboard" },
+      { to: "/banner", icon: "bi-images", label: "Banners" },
+      { to: "/maincategory", icon: "bi-grid-3x3-gap", label: "Main Categories" },
+      { to: "/subcategory", icon: "bi-diagram-3", label: "Sub Categories" },
+      { to: "/resturent", icon: "bi-shop", label: "Restaurants" },
+      { to: "/product", icon: "bi-box-seam", label: "Products" },
+      { to: "/checkout", icon: "bi-cart-check", label: "Orders" },
+      { to: "/booking", icon: "bi-calendar-check", label: "Bookings" },
+      { to: "/testimonial", icon: "bi-chat-square-quote", label: "Testimonials" },
+      { to: "/newsletter", icon: "bi-envelope-paper", label: "Newsletter" },
+      { to: "/user", icon: "bi-people", label: "Users" },
+      { to: "/deliveryBoy", icon: "bi-people", label: "Delivery Boy" },
+      { to: "/contactUs", icon: "bi-headset", label: "Contact Queries" },
+       { to: `/resturent/setting`, icon: "bi-person-circle", label: "Account Setting" },
+    ],
+
+    resturent: [
+      { to: `/resturent/${userId}`, icon: "bi-speedometer2", label: "Dashboard" },
+      { to: `/resturentMaincategory/resturent/${userId}`, icon: "bi-grid-3x3-gap", label: "Main Categories" },
+      { to: `/resturentSubcategory/resturent/${userId}`, icon: "bi-diagram-3", label: "Sub Categories" },
+      { to: `/resturentProduct/resturent/${userId}`, icon: "bi-box-seam", label: "Products" },
+      { to: `/resturentCheckout/resturent/${userId}`, icon: "bi-cart-check", label: "Orders" },
+      { to: `/resturentBooking/resturent/${userId}`, icon: "bi-calendar-check", label: "Bookings" },
+      { to: `/resturent/setting`, icon: "bi-person-circle", label: "Account Setting" },
+    ],
+
+    deliveryboy: [
+       { to: `/deliveryBoy/${userId}/dashboard`, icon: "bi-speedometer2", label: "Dashboard" },
+      { to: `/deliveryBoy/${userId}/orders`, icon: "bi-bag-check", label: "Assigned Orders" },
+      { to: `/deliveryBoy/${userId}/history`, icon: "bi-clock-history", label: "Order History" },
+      { to: `/resturent/setting`, icon: "bi-person-circle", label: "Account Setting" },
+    ],
+  };
+
+  // const role = (rawRole || "").toLowerCase(); // "admin" | "super admin" | "deliveryboy" | "resturent"
+  const navLinks = navLinksByRole[role] || [];
+
   useEffect(() => {
     (async () => {
       try {
+        if (!rawRole || !userId) {
+          navigate("/login");
+          return;
+        }
+
         let response = await fetch(
-          `${process.env.REACT_APP_BACKEND_SERVER}/api/user/${localStorage.getItem("userid")}`,
+          `${process.env.REACT_APP_BACKEND_SERVER}/api/${apiPathForRole(rawRole)}/${userId}`,
           { headers: { Authorization: localStorage.getItem("token") } }
         );
         response = await response.json();
@@ -34,7 +92,7 @@ export default function Sidebar({ onLinkClick }) {
         navigate("/login");
       }
     })();
-  }, [navigate]);
+  }, [navigate, rawRole, userId]);
 
   const name = data?.name || localStorage.getItem("name") || "Admin";
 

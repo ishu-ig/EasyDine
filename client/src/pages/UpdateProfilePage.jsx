@@ -1,16 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import imageValidator from '../FormValidators/imageValidator'
 import formValidator from '../FormValidators/formValidator'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 
 export default function UpdateProfilePage() {
     let [data, setData] = useState({
         name: "",
         phone: "",
-        address: "",
-        city: "",
-        state: "",
-        pin: "",
         pic: ""
     })
     let [errorMessage, setErrorMessage] = useState({
@@ -21,6 +17,8 @@ export default function UpdateProfilePage() {
     let [show, setShow] = useState(false)
     let [previewUrl, setPreviewUrl] = useState(null)
     let [isSaving, setIsSaving] = useState(false)
+    let [defaultAddress, setDefaultAddress] = useState(null)
+    let [loadingAddress, setLoadingAddress] = useState(true)
     let navigate = useNavigate()
 
     function getInputData(e) {
@@ -52,10 +50,6 @@ export default function UpdateProfilePage() {
                 formData.append("_id", data._id)
                 formData.append("name", data.name)
                 formData.append("phone", data.phone)
-                formData.append("address", data.address)
-                formData.append("pin", data.pin)
-                formData.append("city", data.city)
-                formData.append("state", data.state)
                 formData.append("pic", data.pic)
                 let response = await fetch(`${process.env.REACT_APP_BACKEND_SERVER}/api/user/${localStorage.getItem("userid")}`, {
                     method: "PUT",
@@ -92,6 +86,26 @@ export default function UpdateProfilePage() {
                 }
             } catch (error) {
                 alert("Internal Server Error")
+            }
+        })()
+
+        // Pull the saved addresses and surface whichever one is marked
+        // default — the profile page only needs to show it, not edit it.
+        ;(async () => {
+            try {
+                const userId = localStorage.getItem("userid")
+                let response = await fetch(`${process.env.REACT_APP_BACKEND_SERVER}/api/address/user/${userId}`, {
+                    headers: { authorization: localStorage.getItem("token") }
+                })
+                response = await response.json()
+                if (response.result === "Done") {
+                    const found = (response.data || []).find((a) => a.isDefault)
+                    setDefaultAddress(found || null)
+                }
+            } catch (error) {
+                // Non-fatal — the profile form still works without this.
+            } finally {
+                setLoadingAddress(false)
             }
         })()
     }, [])
@@ -276,11 +290,6 @@ export default function UpdateProfilePage() {
                     margin-top: 2px;
                 }
 
-                .up-textarea {
-                    resize: vertical;
-                    min-height: 96px;
-                }
-
                 .up-file-label {
                     display: flex;
                     align-items: center;
@@ -307,6 +316,96 @@ export default function UpdateProfilePage() {
                     height: 1px;
                     background: var(--sand);
                     margin: 32px 0;
+                }
+
+                .up-input:disabled {
+                    background: var(--sand);
+                    color: var(--muted);
+                    cursor: not-allowed;
+                    opacity: 0.85;
+                }
+
+                .up-default-address {
+                    border: 1px solid var(--sand);
+                    border-radius: 2px;
+                    padding: 14px 18px;
+                    margin-bottom: 12px;
+                    background: #fff;
+                }
+
+                .up-default-address-top {
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    margin-bottom: 4px;
+                }
+
+                .up-default-address-label {
+                    font-weight: 600;
+                    font-size: 0.88rem;
+                    color: var(--espresso);
+                }
+
+                .up-default-address-badge {
+                    font-size: 0.65rem;
+                    font-weight: 700;
+                    letter-spacing: 0.06em;
+                    text-transform: uppercase;
+                    color: var(--espresso);
+                    background: rgba(201,168,124,0.25);
+                    padding: 2px 8px;
+                    border-radius: 50px;
+                }
+
+                .up-default-address-text {
+                    margin: 0;
+                    font-size: 0.85rem;
+                    color: var(--muted);
+                    line-height: 1.4;
+                }
+
+                .up-address-cta {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 16px;
+                    padding: 18px 20px;
+                    border: 1px solid var(--sand);
+                    border-radius: 2px;
+                    background: var(--warm-white);
+                    margin-bottom: 8px;
+                }
+
+                .up-address-cta-text p:first-child {
+                    font-size: 0.9rem;
+                    color: var(--charcoal);
+                    font-weight: 500;
+                    margin: 0 0 2px;
+                }
+
+                .up-address-cta-text p:last-child {
+                    font-size: 0.8rem;
+                    color: var(--muted);
+                    margin: 0;
+                }
+
+                .up-address-cta-link {
+                    flex-shrink: 0;
+                    padding: 10px 18px;
+                    border: 1px solid var(--espresso);
+                    border-radius: 2px;
+                    color: var(--espresso);
+                    font-size: 0.78rem;
+                    letter-spacing: 0.06em;
+                    text-transform: uppercase;
+                    text-decoration: none;
+                    transition: background 0.2s, color 0.2s;
+                    white-space: nowrap;
+                }
+
+                .up-address-cta-link:hover {
+                    background: var(--espresso);
+                    color: #fff;
                 }
 
                 .up-btn {
@@ -407,37 +506,63 @@ export default function UpdateProfilePage() {
                                 </div>
                             </div>
 
-                            {/* Address */}
-                            <div className="up-divider"></div>
-                            <p className="up-section-label">Delivery Address</p>
-
-                            <div className="up-field">
-                                <label>Street Address</label>
-                                <textarea
-                                    name="address"
-                                    value={data.address}
-                                    onChange={getInputData}
-                                    placeholder="House / flat / area / street..."
-                                    className="up-input up-textarea"
-                                />
-                            </div>
-
                             <div className="up-grid-2">
                                 <div className="up-field">
-                                    <label>State</label>
-                                    <input type="text" name="state" value={data.state} onChange={getInputData} placeholder="State" className="up-input" />
+                                    <label>Username</label>
+                                    <input
+                                        type="text"
+                                        value={data.username || ""}
+                                        disabled
+                                        className="up-input"
+                                    />
                                 </div>
                                 <div className="up-field">
-                                    <label>City</label>
-                                    <input type="text" name="city" value={data.city} onChange={getInputData} placeholder="City" className="up-input" />
+                                    <label>Email Address</label>
+                                    <input
+                                        type="email"
+                                        value={data.email || ""}
+                                        disabled
+                                        className="up-input"
+                                    />
                                 </div>
                             </div>
 
-                            <div style={{ maxWidth: '50%' }}>
-                                <div className="up-field">
-                                    <label>PIN Code</label>
-                                    <input type="number" name="pin" value={data.pin} onChange={getInputData} placeholder="6-digit PIN" className="up-input" />
+                            {/* Delivery addresses now live entirely in the Address collection,
+                                managed from the saved-addresses page — not edited here. */}
+                            <div className="up-divider"></div>
+                            <p className="up-section-label">Delivery Addresses</p>
+
+                            {loadingAddress ? (
+                                <p style={{ fontSize: '0.85rem', color: 'var(--muted)', margin: '0 0 12px' }}>
+                                    Loading your default address…
+                                </p>
+                            ) : defaultAddress ? (
+                                <div className="up-default-address">
+                                    <div className="up-default-address-top">
+                                        <span className="up-default-address-label">{defaultAddress.label}</span>
+                                        <span className="up-default-address-badge">Default</span>
+                                    </div>
+                                    <p className="up-default-address-text">
+                                        {defaultAddress.address}
+                                        {defaultAddress.city ? `, ${defaultAddress.city}` : ''}
+                                        {defaultAddress.state ? `, ${defaultAddress.state}` : ''}
+                                        {defaultAddress.pin ? ` – ${defaultAddress.pin}` : ''}
+                                    </p>
                                 </div>
+                            ) : (
+                                <p style={{ fontSize: '0.85rem', color: 'var(--muted)', margin: '0 0 12px' }}>
+                                    You haven't set a default address yet.
+                                </p>
+                            )}
+
+                            <div className="up-address-cta">
+                                <div className="up-address-cta-text">
+                                    <p>Manage your saved delivery addresses</p>
+                                    <p>Add, edit, or set a default address for orders</p>
+                                </div>
+                                <Link to="/address" className="up-address-cta-link">
+                                    Manage
+                                </Link>
                             </div>
 
                             {/* Photo */}

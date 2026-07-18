@@ -1,436 +1,760 @@
-const User = require("../models/User")
-const mailer = require("../mailer/index")
-const passwordValidator = require("password-validator")
-const bcrypt = require("bcrypt")
-const jwt = require("jsonwebtoken")
+const mongoose = require("mongoose");
+const User = require("../models/User");
+const bcrypt = require("bcrypt");
+const jwt = require("jsonwebtoken");
+const twilio = require("twilio");
+
 const { deleteFromCloudinary } = require("../cloudinaryMethods");
 
-const schema = new passwordValidator()
+const {
+    login,
+    forgetPassword1,
+    forgetPassword2,
+    forgetPassword3,
+    checkEmail,
+    checkUsername
+} = require("../Login_ForgetPassword");
 
-schema
-    .is().min(8) // Minimum length 8
-    .is().max(100) // Maximum length 100
-    .has().uppercase(1) // Must have at least 1 uppercase letter
-    .has().lowercase(1) // Must have at least 1 lowercase letter
-    .has().digits(1) // Must have at least 1 digit
-    .has().symbols(1) // Must have at least 1 special character
-    .has().not().spaces() // Should not contain spaces
-    .is().not().oneOf(['Passw0rd', 'Password123']); // Blacklist common passwords
+const schema = require("../Password");
+
+const client = twilio(
+    process.env.TWILIO_ACCOUNT_SID,
+    process.env.TWILIO_AUTH_TOKEN
+);
+
+
+// ======================================================
+// ROLE CONFIG
+// ======================================================
+
+const ALLOWED_ROLES = ["Buyer", "Admin"];
+
+
+// ======================================================
+// GET JWT SECRET KEY ACCORDING TO ROLE
+// ======================================================
+
+function getJwtSecretKey(role) {
+    switch (role) {
+        case "Admin":
+            return process.env.JWT_SECRET_KEY_ADMIN;
+
+        default:
+            return process.env.JWT_SECRET_KEY_BUYER;
+    }
+}
+
+
+// ======================================================
+// CREATE USER
+// ======================================================
 
 async function createRecord(req, res) {
-    // Validate password and return failed rules
-    const validationErrors = schema.validate(req.body.password, { list: true });
-
-    if (validationErrors.length > 0) {
-        // Map validation errors to user-friendly messages
-        const errorMessages = validationErrors.map(error => {
-            switch (error) {
-                case 'min': return "Password must be at least 8 characters long.";
-                case 'max': return "Password must not exceed 100 characters.";
-                case 'uppercase': return "Password must contain at least one uppercase letter.";
-                case 'lowercase': return "Password must contain at least one lowercase letter.";
-                case 'digits': return "Password must contain at least one digit.";
-                case 'symbols': return "Password must contain at least one special character.";
-                case 'spaces': return "Password should not contain spaces.";
-                case 'oneOf': return "This password is too common. Please choose another one.";
-                default: return "Invalid password.";
-            }
-        });
-
-        return res.status(400).send({
-            result: "Fail",
-            reason: errorMessages
-        });
-    }
-
-    // Proceed with password hashing and user creation
-    bcrypt.hash(req.body.password, 12, async (error, hash) => {
-        if (error) {
-            return res.status(500).send({
-                result: "Fail",
-                reason: "Internal Server Error"
-            });
-        }
-        try {
-            let data = new User(req.body)
-            if (req.headers.authorization) {
-                data.role = req.body.role
-                data.active = req.body.active
-            }
-            else
-                data.role = "Buyer";
-            data.password = hash;
-            await data.save();
-            res.send({
-                result: "Done",
-                data: data
-            });
-        } catch (error) {
-
-            if (req.file) await deleteFromCloudinary(req.file.path);
-
-            let errorMessage = {};
-
-            if (error.keyValue?.username) errorMessage.username = "User with this Username Already Exists.";
-            if (error.keyValue?.email) errorMessage.email = "User with this Email Address Already Exists.";
-            if (error.errors?.name) errorMessage.name = error.errors.name.message;
-            if (error.errors?.username) errorMessage.username = error.errors.username.message;
-            if (error.errors?.email) errorMessage.email = error.errors.email.message;
-            if (error.errors?.phone) errorMessage.phone = error.errors.phone.message;
-            if (error.errors?.password) errorMessage.password = error.errors.password.message;
-
-            if (Object.keys(errorMessage).length === 0) {
-                res.status(500).send({
-                    result: "Fail",
-                    reason: "Internal Server Error"
-                });
-            } else {
-                res.status(400).send({
-                    result: "Fail",
-                    reason: errorMessage
-                });
-            }
-        }
-    });
-}
-
-async function getRecord(req, res) {
     try {
-        let data = await User.find().sort({ _id: -1 })
-        res.send({
-            result: "Done",
-            count: data.length,
-            data: data
-        })
-    } catch (error) {
-        console.log(error)
-        res.status(500).send({
-            result: "Fail",
-            reason: "Internal Server Error"
-        })
-    }
-}
-
-async function getSingleRecord(req, res) {
-    try {
-        let data = await User.findOne({ _id: req.params._id })
-        if (data) {
-            res.send({
-                result: "Done",
-                data: data
-            })
-        }
-        else {
-            res.status(404).send({
+        if (!password) {
+            return res.status(400).send({
                 result: "Fail",
-                reason: "Record Not Found"
-            })
-        }
-    } catch (error) {
-        res.status(500).send({
-            result: "Fail",
-            reason: "Internal Server Error"
-        })
-    }
-}
-
-async function updateRecord(req, res) {
-    try {
-        let data = await User.findOne({ _id: req.params._id })
-        if (data) {
-            data.name = req.body.name ?? data.name
-            data.username = req.body.username ?? data.username
-            data.email = req.body.email ?? data.email
-            data.phone = req.body.phone ?? data.phone
-            data.address = req.body.address ?? data.address
-            data.state = req.body.state ?? data.state
-            data.pin = req.body.pin ?? data.pin
-            data.city = req.body.city ?? data.city
-            data.active = req.body.active ?? data.active
-            if (req.headers.authorization)
-                data.role = req.body.role
-            if (await data.save() && req.file) {
-                try {
-                    await deleteFromCloudinary(data.pic);
-                } catch (error) { }
-                data.pic = req.file.path
-                await data.save()
-            }
-            res.send({
-                result: "Done",
-                data: data
-            })
-        }
-        else {
-            res.status(404).send({
-                result: "Fail",
-                reason: "Record Not Found"
-            })
-        }
-    } catch (error) {
-        if (req.file) await deleteFromCloudinary(req.file.path);
-
-        let errorMessage = {}
-        error.keyValue ? errorMessage.username = "User with this Username Already Exist" : null
-        error.keyValue ? errorMessage.username = "User with this Email Address Already Exist" : null
-        // console.log(error)
-        if (Object.values(errorMessage).length === 0) {
-            res.status(500).send({
-                result: "Fail",
-                reason: "Internal Server Error"
-            })
-        }
-        else {
-            res.status(400).send({
-                result: "Fail",
-                reason: errorMessage
-            })
-        }
-    }
-}
-
-async function deleteRecord(req, res) {
-    try {
-        let data = await User.findOne({ _id: req.params._id })
-        if (data) {
-            if (data.pic) await deleteFromCloudinary(data.pic);
-            await data.deleteOne()
-            res.send({
-                result: "Done",
-                data: data
-            })
-        }
-        else {
-            res.status(404).send({
-                result: "Fail",
-                reason: "Record Not Found"
-            })
-        }
-    } catch (error) {
-        res.status(500).send({
-            result: "Fail",
-            reason: "Internal Server Error"
-        })
-    }
-}
-
-async function login(req, res) {
-    try {
-        let data = await User.findOne({
-            $or: [
-                { username: req.body.username },
-                { email: req.body.username }
-            ]
-        })
-        if (data) {
-            if (await bcrypt.compare(req.body.password, data.password)) {
-                let key = data.role === "Buyer" ? process.env.JWT_SECRET_KEY_BUYER : process.env.JWT_SECRET_KEY_ADMIN
-                jwt.sign({ data }, key, { expiresIn: "15 Days" }, (error, token) => {
-                    if (error) {
-                        console.log(error)
-                        res.status(500).send({
-
-                            result: "Fail",
-                            reason: "Internal Server Error"
-                        })
-                    }
-                    else {
-                        res.send({
-                            result: "Done",
-                            data: data,
-                            token: token
-                        })
-                    }
-                })
-
-            }
-            else {
-                res.status(401).send({
-                    result: "Fail",
-                    reason: "Invalid Username or Password"
-                })
-            }
-        }
-        else {
-            res.status(401).send({
-                result: "Fail",
-                reason: "Invalid Username or Password"
-            })
-        }
-    } catch (error) {
-        console.log(error)
-        res.status(500).send({
-            result: "Fail",
-            reason: "Internal Server Error"
-        })
-    }
-}
-
-async function forgetPassword1(req, res) {
-    try {
-        let data = await User.findOne({
-            $or: [
-                { "username": req.body.username },
-                { "email": req.body.username }
-            ]
-        })
-        if (data) {
-            let otp = Number(Number(Math.random().toString().slice(2, 8).toString().padEnd(6, 1)))
-            data.otp = otp
-            await data.save()
-
-            mailer.sendMail({
-                from: process.env.MAIL_SENDER,
-                to: data.email,
-                subject: `Your OTP for Password Reset – Team ${process.env.SITE_NAME}`,
-                html: `
-                    <div style="font-family: Arial, sans-serif; max-width: 500px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px; background-color: #f9f9f9;">
-                        <h2 style="text-align: center; color: #333;">Password Reset Request</h2>
-                        <p>Hello <strong>${data.name}</strong>,</p>
-                        <p>You have requested a password reset.</p>
-                        <div style="text-align: center; font-size: 18px; font-weight: bold; padding: 10px; background-color: #f3f3f3; border-radius: 5px;">
-                            Your OTP: <span style="color: #d32f2f; font-size: 22px;">${data.otp}</span>
-                        </div>
-                        <p style="color: #d32f2f; text-align: center; font-size: 14px;">Please do not share this OTP with anyone.</p>
-                        <p>This OTP is valid for a limited time.</p>
-                        <p>Regards,</p>
-                        <p><strong>Team ${process.env.SITE_NAME}</strong></p>
-                    </div>
-                `
-            }, (error) => {
-                if (error) {
-                    console.log(error);
+                reason: {
+                    password: "Password Is Mandatory"
                 }
             });
-
-            res.send({
-                result: "Done",
-                message: "OTP Has Been Send On Your Registered Email Address"
-            })
         }
-        else {
-            res.status(404).send({
-                result: "Fail",
-                reason: "User Not Found"
-            })
-        }
-    } catch (error) {
-        console.log(error)
-        res.status(500).send({
-            result: "Fail",
-            reason: "Internal Server Error"
-        })
-    }
-}
-
-async function forgetPassword2(req, res) {
-    try {
-        let data = await User.findOne({
-            $or: [
-                { "username": req.body.username },
-                { "email": req.body.username }
-            ]
-        })
-        if (data) {
-            if (data.otp === req.body.otp) {
-                res.send({
-                    result: "Done"
-                })
-            }
-            else
-                res.status(400).send({
-                    result: "Fail",
-                    reason: "Invalid OTP"
-                })
-        }
-        else {
-            res.status(401).send({
-                result: "Fail",
-                reason: "UnAuthorized Activity"
-            })
-        }
-    } catch (error) {
-        res.status(500).send({
-            result: "Fail",
-            reason: "Internal Server Error"
-        })
-    }
-}
-
-async function forgetPassword3(req, res) {
-    try {
-        let data = await User.findOne({
-            $or: [
-                { "username": req.body.username },
-                { "email": req.body.username }
-            ]
+        const validationErrors = schema.validate(password, {
+            list: true
         });
 
-        if (!data) {
-            return res.status(401).send({
-                result: "Fail",
-                reason: "Unauthorized Activity"
-            });
-        }
-
-        // Validate password and return failed rules
-        const validationErrors = schema.validate(req.body.password, { list: true });
-
         if (validationErrors.length > 0) {
-            // Map validation errors to user-friendly messages
-            const errorMessages = validationErrors.map(error => {
+
+            const errorMessages = validationErrors.map((error) => {
+
                 switch (error) {
-                    case 'min': return "Password must be at least 8 characters long.";
-                    case 'max': return "Password must not exceed 100 characters.";
-                    case 'uppercase': return "Password must contain at least one uppercase letter.";
-                    case 'lowercase': return "Password must contain at least one lowercase letter.";
-                    case 'digits': return "Password must contain at least one digit.";
-                    case 'symbols': return "Password must contain at least one special character.";
-                    case 'spaces': return "Password should not contain spaces.";
-                    case 'oneOf': return "This password is too common. Please choose another one.";
-                    default: return "Invalid password.";
+
+                    case "min":
+                        return "Password must be at least 8 characters long.";
+
+                    case "max":
+                        return "Password must not exceed 100 characters.";
+
+                    case "uppercase":
+                        return "Password must contain at least one uppercase letter.";
+
+                    case "lowercase":
+                        return "Password must contain at least one lowercase letter.";
+
+                    case "digits":
+                        return "Password must contain at least one digit.";
+
+                    case "symbols":
+                        return "Password must contain at least one special character.";
+
+                    case "spaces":
+                        return "Password should not contain spaces.";
+
+                    case "oneOf":
+                        return "This password is too common. Please choose another one.";
+
+                    default:
+                        return "Invalid password.";
                 }
             });
 
             return res.status(400).send({
                 result: "Fail",
-                reason: errorMessages
+                reason: {
+                    password: errorMessages
+                }
             });
         }
 
-        // Hash the password and update it
-        bcrypt.hash(req.body.password, 12, async (error, hash) => {
-            if (error) {
-                return res.status(500).send({
-                    result: "Fail",
-                    reason: "Internal Server Error"
-                });
-            }
+        const hash = await bcrypt.hash(password, 12);
+        const data = new User({
+            ...req.body,
+            password: hash,
+            role: ALLOWED_ROLES.includes(role)
+                ? role
+                : "Buyer",
+        });
+        if (req.file) {
+            data.pic = req.file.path;
+        }
+        await data.save();
+        // Never return hashed password
+        const userResponse = data.toObject();
+        delete userResponse.password;
 
-            data.password = hash;
-            await data.save();
-            res.send({
-                result: "Done",
-                reason: "Password has been successfully reset"
-            });
+
+        return res.status(201).send({
+            result: "Done",
+            message: "User Created Successfully",
+            data: userResponse
         });
 
     } catch (error) {
-        res.status(500).send({
+
+        console.log("Create User Error:", error);
+
+        if (req.file) {
+            try {
+                await deleteFromCloudinary(req.file.path);
+            } catch (cloudinaryError) {
+                console.log(
+                    "Cloudinary cleanup failed:",
+                    cloudinaryError
+                );
+            }
+        }
+
+
+        const errorMessage = {};
+
+        if (
+            error.code === 11000 &&
+            error.keyPattern
+        ) {
+
+            if (error.keyPattern.username) {
+                errorMessage.username =
+                    "User with this Username Already Exists.";
+            }
+
+            if (error.keyPattern.email) {
+                errorMessage.email =
+                    "User with this Email Address Already Exists.";
+            }
+
+            if (error.keyPattern.phone) {
+                errorMessage.phone =
+                    "User with this Contact Number Already Exists.";
+            }
+        }
+
+        if (error.keyValue?.username) {
+            errorMessage.username =
+                "User with this Username Already Exists.";
+        }
+
+        if (error.keyValue?.email) {
+            errorMessage.email =
+                "User with this Email Address Already Exists.";
+        }
+
+        if (error.keyValue?.phone) {
+            errorMessage.phone =
+                "User with this Contact Number Already Exists.";
+        }
+        if (error.errors?.name) {
+            errorMessage.name =
+                error.errors.name.message;
+        }
+
+        if (error.errors?.username) {
+            errorMessage.username =
+                error.errors.username.message;
+        }
+
+        if (error.errors?.email) {
+            errorMessage.email =
+                error.errors.email.message;
+        }
+
+        if (error.errors?.phone) {
+            errorMessage.phone =
+                error.errors.phone.message;
+        }
+
+        if (error.errors?.password) {
+            errorMessage.password =
+                error.errors.password.message;
+        }
+
+        if (error.errors?.role) {
+            errorMessage.role =
+                error.errors.role.message;
+        }
+
+
+        if (Object.keys(errorMessage).length > 0) {
+
+            return res.status(400).send({
+                result: "Fail",
+                reason: errorMessage
+            });
+        }
+        return res.status(500).send({
+            result: "Fail",
+            reason: "Internal Server Error"
+        });
+    }
+}
+async function getRecord(req, res) {
+    try {
+
+        const data = await User.find()
+            .select("-password -validOtp -otp")
+            .populate("addresses")
+            .populate("defaultAddress")
+            .sort({
+                _id: -1
+            });
+
+
+        return res.send({
+            result: "Done",
+            count: data.length,
+            data
+        });
+
+    } catch (error) {
+
+        console.log("Get Users Error:", error);
+
+        return res.status(500).send({
             result: "Fail",
             reason: "Internal Server Error"
         });
     }
 }
 
-module.exports = {
-    createRecord: createRecord,
-    getRecord: getRecord,
-    getSingleRecord: getSingleRecord,
-    updateRecord: updateRecord,
-    deleteRecord: deleteRecord,
-    login: login,
-    forgetPassword1: forgetPassword1,
-    forgetPassword2: forgetPassword2,
-    forgetPassword3: forgetPassword3
+async function getSingleRecord(req, res) {
+    try {
+
+        const data = await User.findById(
+            req.params._id
+        )
+            .select("-password -validOtp -otp")
+            .populate("addresses")
+            .populate("defaultAddress");
+
+
+        if (!data) {
+
+            return res.status(404).send({
+                result: "Fail",
+                reason: "Record Not Found"
+            });
+        }
+
+
+        return res.send({
+            result: "Done",
+            data
+        });
+
+    } catch (error) {
+
+        console.log(
+            "Get Single User Error:",
+            error
+        );
+
+        return res.status(500).send({
+            result: "Fail",
+            reason: "Internal Server Error"
+        });
+    }
 }
+async function updateRecord(req, res) {
+    try {
+       const data = await User.findById(
+            req.params._id
+        );
+        if (!data) {
+            if (req.file) {
+                try {
+                    await deleteFromCloudinary(
+                        req.file.path
+                    );
+                } catch (error) {
+                    console.log(error);
+                }
+            }
+
+            return res.status(404).send({
+                result: "Fail",
+                reason: "Record Not Found"
+            });
+        }
+            data.name = req.body.name;
+            data.username = req.body.username;
+            data.email = req.body.email;
+            data.phone = req.body.phone;
+            data.active = req.body.active;
+        
+        let oldPic = null;
+
+        if (req.file) {
+            oldPic = data.pic;
+            data.pic =
+                req.file.path;
+        }
+        await data.save();
+        if (
+            req.file &&
+            oldPic
+        ) 
+            try {
+                await deleteFromCloudinary(
+                    oldPic
+                );
+
+            } catch (error) {
+                console.log(
+                    "Old image delete failed:",
+                    error
+                );
+            }
+
+        const userResponse =
+            data.toObject();
+
+        return res.send({
+            result: "Done",
+            message:
+                "User Updated Successfully",
+            data: userResponse
+        });
+
+    } catch (error) {
+        console.log(
+            "Update User Error:",
+            error
+        );
+        if (req.file) {
+
+            try {
+
+                await deleteFromCloudinary(
+                    req.file.path
+                );
+
+            } catch (cloudinaryError) {
+
+                console.log(
+                    "Cloudinary cleanup failed:",
+                    cloudinaryError
+                );
+            }
+        }
+        const errorMessage = {};
+        if (error.keyValue?.username) {
+            errorMessage.username =
+                "User with this Username Already Exists";
+        }
+        if (error.keyValue?.email) {
+            errorMessage.email =
+                "User with this Email Address Already Exists";
+        }
+        if (error.keyValue?.phone) {
+            errorMessage.phone =
+                "User with this Contact Number Already Exists";
+        }
+        if (error.errors?.name) {
+            errorMessage.name =
+                error.errors.name.message;
+        }
+        if (error.errors?.username) {
+            errorMessage.username =
+                error.errors.username.message;
+        }
+        if (error.errors?.email) {
+            errorMessage.email =
+                error.errors.email.message;
+        }
+        if (error.errors?.phone) {
+            errorMessage.phone =
+                error.errors.phone.message;
+        }
+        if (error.errors?.role) {
+            errorMessage.role =
+                error.errors.role.message;
+        }
+        if (
+            Object.keys(errorMessage).length
+        ) {
+            return res.status(400).send({
+                result: "Fail",
+                reason: errorMessage
+            });
+        }
+        return res.status(500).send({
+            result: "Fail",
+            reason: "Internal Server Error"
+        });
+    }
+}
+
+async function deleteRecord(req, res) {
+    try {
+
+        if (
+            !mongoose.Types.ObjectId.isValid(
+                req.params._id
+            )
+        ) {
+
+            return res.status(400).send({
+                result: "Fail",
+                reason: "Invalid User Id"
+            });
+        }
+
+
+        const data = await User.findById(
+            req.params._id
+        );
+
+
+        if (!data) {
+
+            return res.status(404).send({
+                result: "Fail",
+                reason: "Record Not Found"
+            });
+        }
+
+
+        if (data.pic) {
+
+            try {
+
+                await deleteFromCloudinary(
+                    data.pic
+                );
+
+            } catch (error) {
+
+                console.log(
+                    "Cloudinary image delete failed:",
+                    error
+                );
+            }
+        }
+
+
+        await data.deleteOne();
+
+
+        return res.send({
+            result: "Done",
+            message:
+                "User Deleted Successfully",
+            data
+        });
+
+    } catch (error) {
+
+        console.log(
+            "Delete User Error:",
+            error
+        );
+
+
+        return res.status(500).send({
+            result: "Fail",
+            reason: "Internal Server Error"
+        });
+    }
+}
+
+
+async function otpSend(req, res) {
+    try {
+        const { phone } = req.body;
+        if (!phone) {
+
+            return res.status(400).json({
+                result: "Fail",
+                reason:
+                    "Phone Number Is Required"
+            });
+        }
+        if (!/^\d{10}$/.test(phone)) {
+
+            return res.status(400).json({
+                result: "Fail",
+                reason:
+                    "Please Enter A Valid 10-Digit Phone Number"
+            });
+        }
+        const data =
+            await User.findOne({
+                phone
+            });
+        if (!data) {
+
+            return res.status(404).json({
+                result: "Fail",
+                reason:
+                    "User Not Found"
+            });
+        }
+        if (!data.active) {
+
+            return res.status(403).json({
+                result: "Fail",
+                reason:
+                    "Your Account Is Inactive"
+            });
+        }
+        const otp =
+            Math.floor(
+                100000 +
+                Math.random() * 900000
+            ).toString();
+
+
+        data.validOtp = otp;
+
+        data.otpExpiresAt =
+            new Date(
+                Date.now() +
+                5 * 60 * 1000
+            );
+        await data.save();
+        await client.messages.create({
+            body:
+                `Your ${process.env.SITE_NAME || "application"} ` +
+                `verification code is ${otp}. ` +
+                `This code will expire in 5 minutes. ` +
+                `Please do not share it with anyone.`,
+            from:
+                process.env.TWILIO_PHONE_NUMBER,
+            to:
+                `+91${phone}`
+        });
+        return res.status(200).json({
+            result: "Done",
+            message:
+                "OTP Sent Successfully"
+        });
+
+    } catch (error) {
+
+        console.log(
+            "OTP Send Error:",
+            error
+        );
+        return res.status(500).json({
+            result: "Fail",
+            reason:
+                "Internal Server Error"
+        });
+    }
+}
+
+async function validateOtp(req, res) {
+    try {
+
+        const {
+            phone,
+            otp
+        } = req.body;
+        if (!phone || !otp) {
+            return res.status(400).send({
+                result: "Fail",
+                reason:
+                    "Phone Number And OTP Are Required"
+            });
+        }
+        const data =
+            await User.findOne({
+                phone
+            });
+        if (!data) {
+            return res.status(404).send({
+                result: "Fail",
+                reason:
+                    "User Not Found"
+            });
+        }
+        if (
+            !data.otpExpiresAt ||
+            data.otpExpiresAt <
+            new Date()
+        ) {
+
+            data.validOtp = "";
+            data.otpExpiresAt = null;
+
+            await data.save();
+
+
+            return res.status(400).send({
+                result: "Fail",
+                reason:
+                    "OTP Has Expired"
+            });
+        }
+        if (
+            !data.validOtp ||
+            data.validOtp !==
+            String(otp)
+        ) {
+            return res.status(400).send({
+                result: "Fail",
+                reason:
+                    "Invalid OTP"
+            });
+        }
+        if (!data.active) {
+
+            return res.status(403).send({
+                result: "Fail",
+                reason:
+                    "Your Account Is Inactive"
+            });
+        }
+        data.validOtp = "";
+        data.otpExpiresAt = null;
+        await data.save();
+        const key =
+            getJwtSecretKey(
+                data.role
+            );
+        if (!key) {
+            console.log(
+                `JWT secret missing for role: ${data.role}`
+            );
+            return res.status(500).send({
+                result: "Fail",
+                reason:
+                    "JWT Configuration Error"
+            });
+        }
+        const token =
+            jwt.sign(
+                {
+                    data: {
+                        _id:
+                            data._id,
+
+                        name:
+                            data.name,
+
+                        username:
+                            data.username,
+
+                        email:
+                            data.email,
+
+                        phone:
+                            data.phone,
+
+                        role:
+                            data.role
+                    }
+                },
+
+                key,
+
+                {
+                    expiresIn:
+                        "15d"
+                }
+            );
+
+
+        const userResponse =
+            data.toObject();
+        delete userResponse.password;
+        delete userResponse.validOtp;
+        delete userResponse.otp;
+        return res.send({
+            result: "Done",
+            message:
+                "OTP Verified Successfully",
+            data:
+                userResponse,
+            token
+        });
+
+    } catch (error) {
+
+        console.log(
+            "OTP Validation Error:",
+            error
+        );
+        return res.status(500).send({
+            result: "Fail",
+            reason:
+                "Internal Server Error"
+        });
+    }
+}
+
+
+module.exports = {
+
+    createRecord,
+    getRecord,
+    getSingleRecord,
+    updateRecord,
+    deleteRecord,
+
+    login: login(
+        User,
+        {
+            getSecretKey:
+                (user) =>
+                    getJwtSecretKey(
+                        user?.role
+                    )
+        }
+    ),
+
+    forgetPassword1:
+        forgetPassword1(User),
+
+    forgetPassword2:
+        forgetPassword2(User),
+
+    forgetPassword3:
+        forgetPassword3(User),
+
+    checkEmail:
+        checkEmail(User),
+
+    otpSend,
+    validateOtp,
+    checkUsername:checkUsername(User),
+};

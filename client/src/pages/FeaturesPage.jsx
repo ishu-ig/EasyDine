@@ -35,7 +35,11 @@ export default function FeaturesPage() {
         .fp-icon-wrap { transition: transform 0.35s cubic-bezier(.4,0,.2,1); }
       `}</style>
 
-      <HeroSection title="Features" />
+      <HeroSection
+        title="Features"
+        subtitle="Everything you need for a seamless ordering & dining experience."
+      />
+
       <Features />
 
       {/* ── Why Choose Our Service ── */}

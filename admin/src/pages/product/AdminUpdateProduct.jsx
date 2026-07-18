@@ -28,6 +28,24 @@ const checklist = [
   },
 ];
 
+const DEFAULT_VARIANTS = [
+  { name: "Half", price: "", available: true },
+  { name: "Full", price: "", available: true },
+];
+
+// Merge a product's saved variants with the Half/Full template, so any
+// variant missing from the saved product (e.g. dish only ever had "Full")
+// still shows up as an editable, unavailable-by-default row.
+function mergeVariants(savedVariants) {
+  const saved = Array.isArray(savedVariants) ? savedVariants : [];
+  return DEFAULT_VARIANTS.map((template) => {
+    const match = saved.find((v) => v.name === template.name);
+    return match
+      ? { name: match.name, price: String(match.price ?? ""), available: !!match.available }
+      : { ...template };
+  });
+}
+
 export default function AdminUpdateProduct() {
   const { _id } = useParams();
   const navigate = useNavigate();
@@ -38,11 +56,10 @@ export default function AdminUpdateProduct() {
     maincategory: "",
     subcategory: "",
     resturent: "",
-    basePrice: 0,
+    variants: DEFAULT_VARIANTS,
     discount: 0,
-    finalPrice: 0,
     description: "",
-    pic: null,         // new file chosen by user (File object or null)
+    pic: null, // new file chosen by user (File object or null)
     availability: true,
     active: true,
   });
@@ -51,14 +68,16 @@ export default function AdminUpdateProduct() {
 
   const [error, setError] = useState({
     name: "",
-    basePrice: "",
-    discount: "",
+    maincategory: "",
+    subcategory: "",
+    resturent: "",
+    variants: "",
     pic: "",
   });
 
   const [show, setShow] = useState(false);
 
-  const ProductStateData   = useSelector((state) => state.ProductStateData);
+  const ProductStateData      = useSelector((state) => state.ProductStateData);
   const MaincategoryStateData = useSelector((state) => state.MaincategoryStateData);
   const SubcategoryStateData  = useSelector((state) => state.SubcategoryStateData);
   const ResturentStateData    = useSelector((state) => state.ResturentStateData);
@@ -77,9 +96,8 @@ export default function AdminUpdateProduct() {
           maincategory: typeof item.maincategory === "object" ? item.maincategory._id : item.maincategory ?? "",
           subcategory:  typeof item.subcategory  === "object" ? item.subcategory._id  : item.subcategory  ?? "",
           resturent:    typeof item.resturent    === "object" ? item.resturent._id    : item.resturent    ?? "",
-          basePrice:    item.basePrice ?? 0,
-          discount:     item.discount  ?? 0,
-          finalPrice:   item.finalPrice ?? 0,
+          variants:     mergeVariants(item.variants),
+          discount:     item.discount ?? 0,
           description:  item.description ?? "",
           pic:          null,
           availability: item.availability ?? true,
@@ -88,13 +106,18 @@ export default function AdminUpdateProduct() {
         setExistingPic(item.pic ?? "");
       }
     }
-  }, [ProductStateData.length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ProductStateData.length, _id]);
 
   function getInputData(e) {
     const name  = e.target.name;
     const value = e.target.files ? e.target.files[0] : e.target.value;
 
-    if (name !== "active" && name !== "availability") {
+    if (name === "maincategory" || name === "subcategory" || name === "resturent") {
+      const label =
+        name === "maincategory" ? "Main Category" : name === "subcategory" ? "Sub Category" : "Restaurant";
+      setError((old) => ({ ...old, [name]: value ? "" : `Select a ${label}` }));
+    } else if (name !== "active" && name !== "availability") {
       setError((old) => ({
         ...old,
         [name]: e.target.files ? imageValidator(e) : formValidator(e),
@@ -105,9 +128,32 @@ export default function AdminUpdateProduct() {
       ...old,
       [name]:
         name === "active" || name === "availability"
-          ? value === "1" ? true : false
+          ? value === "1"
           : value,
+      // Subcategories are scoped to a single main category, so switching the
+      // main category invalidates whatever subcategory was previously picked.
+      ...(name === "maincategory" ? { subcategory: "" } : {}),
     }));
+  }
+
+  function getVariantData(index, field, value) {
+    setData((old) => {
+      const variants = old.variants.map((v, i) =>
+        i === index ? { ...v, [field]: value } : v
+      );
+
+      // Re-validate off this same freshly computed array (avoids a stale
+      // one-keystroke-behind snapshot of data.variants).
+      const hasValidVariant = variants.some(
+        (v) => v.available && parseFloat(v.price) > 0
+      );
+      setError((oldError) => ({
+        ...oldError,
+        variants: hasValidVariant ? "" : "At Least One Variant Price Is Mandatory",
+      }));
+
+      return { ...old, variants };
+    });
   }
 
   function postSubmit(e) {
@@ -118,9 +164,16 @@ export default function AdminUpdateProduct() {
       return;
     }
 
-    const bp = parseInt(data.basePrice);
-    const d  = parseInt(data.discount);
-    const fp = parseInt(bp - (bp * d) / 100);
+    // Only send variants that are marked available and have a valid price.
+    // finalPrice is computed server-side (pre-save hook) from price + discount,
+    // so it's intentionally not sent here.
+    const cleanedVariants = data.variants
+      .filter((v) => v.available && parseFloat(v.price) > 0)
+      .map((v) => ({
+        name: v.name,
+        price: parseFloat(v.price),
+        available: true,
+      }));
 
     const formData = new FormData();
     formData.append("_id",          data._id ?? _id);
@@ -128,9 +181,8 @@ export default function AdminUpdateProduct() {
     formData.append("maincategory", data.maincategory);
     formData.append("subcategory",  data.subcategory);
     formData.append("resturent",    data.resturent);
-    formData.append("basePrice",    bp);
-    formData.append("discount",     d);
-    formData.append("finalPrice",   fp);
+    formData.append("variants",     JSON.stringify(cleanedVariants));
+    formData.append("discount",     data.discount || 0);
     formData.append("description",  data.description);
     formData.append("availability", data.availability);
     formData.append("active",       data.active);
@@ -206,78 +258,128 @@ export default function AdminUpdateProduct() {
                 <div className="col-md-4">
                   <label className="form-label" htmlFor="maincategory">Main Category</label>
                   <select
-                    className="form-select" id="maincategory" name="maincategory"
+                    className={`form-select ${show && error.maincategory ? "is-invalid" : ""}`}
+                    id="maincategory" name="maincategory"
                     value={data.maincategory} onChange={getInputData}
                   >
+                    <option value="" disabled>Select Main Category</option>
                     {MaincategoryStateData?.filter((x) => x.active).map((item) => (
                       <option key={item._id} value={item._id}>{item.name}</option>
                     ))}
                   </select>
+                  {show && error.maincategory && (
+                    <div className="text-danger small mt-1">{error.maincategory}</div>
+                  )}
                 </div>
 
-                {/* Sub Category */}
+                {/* Sub Category — scoped to the selected main category */}
                 <div className="col-md-4">
                   <label className="form-label" htmlFor="subcategory">Sub Category</label>
                   <select
-                    className="form-select" id="subcategory" name="subcategory"
+                    className={`form-select ${show && error.subcategory ? "is-invalid" : ""}`}
+                    id="subcategory" name="subcategory"
                     value={data.subcategory} onChange={getInputData}
+                    disabled={!data.maincategory}
                   >
-                    {SubcategoryStateData?.filter((x) => x.active).map((item) => (
-                      <option key={item._id} value={item._id}>{item.name}</option>
-                    ))}
+                    <option value="" disabled>
+                      {data.maincategory ? "Select Sub Category" : "Select a main category first"}
+                    </option>
+                    {SubcategoryStateData
+                      ?.filter(
+                        (x) =>
+                          x.active &&
+                          (x.maincategory?._id ?? x.maincategory) === data.maincategory
+                      )
+                      .map((item) => (
+                        <option key={item._id} value={item._id}>{item.name}</option>
+                      ))}
                   </select>
+                  {show && error.subcategory && (
+                    <div className="text-danger small mt-1">{error.subcategory}</div>
+                  )}
                 </div>
 
                 {/* Restaurant */}
                 <div className="col-md-4">
                   <label className="form-label" htmlFor="resturent">Restaurant</label>
                   <select
-                    className="form-select" id="resturent" name="resturent"
+                    className={`form-select ${show && error.resturent ? "is-invalid" : ""}`}
+                    id="resturent" name="resturent"
                     value={data.resturent} onChange={getInputData}
                   >
+                    <option value="" disabled>Select Restaurant</option>
                     {ResturentStateData?.filter((x) => x.active).map((item) => (
                       <option key={item._id} value={item._id}>{item.name}</option>
                     ))}
                   </select>
+                  {show && error.resturent && (
+                    <div className="text-danger small mt-1">{error.resturent}</div>
+                  )}
                 </div>
 
-                {/* Base Price */}
-                <div className="col-md-4">
-                  <label className="form-label" htmlFor="basePrice">Base Price (₹)</label>
-                  <input
-                    className={`form-control ${show && error.basePrice ? "is-invalid" : ""}`}
-                    id="basePrice" type="number" name="basePrice"
-                    value={data.basePrice} onChange={getInputData}
-                    placeholder="Enter Base Price"
-                  />
-                  {show && error.basePrice && <div className="text-danger small mt-1">{error.basePrice}</div>}
+                {/* Variants: Half / Full pricing */}
+                <div className="col-12">
+                  <label className="form-label d-block">Variant Pricing</label>
+                  <div className="row g-3">
+                    {data.variants.map((variant, index) => (
+                      <div className="col-md-6" key={variant.name}>
+                        <div className="border rounded p-3 h-100">
+                          <div className="d-flex align-items-center justify-content-between mb-2">
+                            <span className="fw-semibold">{variant.name}</span>
+                            <div className="form-check form-switch mb-0">
+                              <input
+                                className="form-check-input"
+                                type="checkbox"
+                                role="switch"
+                                id={`variant-available-${index}`}
+                                checked={variant.available}
+                                onChange={(e) =>
+                                  getVariantData(index, "available", e.target.checked)
+                                }
+                              />
+                              <label
+                                className="form-check-label small text-muted"
+                                htmlFor={`variant-available-${index}`}
+                              >
+                                {variant.available ? "Available" : "Unavailable"}
+                              </label>
+                            </div>
+                          </div>
+                          <input
+                            className={`form-control ${
+                              show && error.variants && variant.available ? "is-invalid" : ""
+                            }`}
+                            type="number"
+                            min="0"
+                            placeholder={`${variant.name} Price (₹)`}
+                            value={variant.price}
+                            disabled={!variant.available}
+                            onChange={(e) =>
+                              getVariantData(index, "price", e.target.value)
+                            }
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  {show && error.variants && (
+                    <div className="text-danger small mt-1">{error.variants}</div>
+                  )}
                 </div>
 
-                {/* Discount */}
+                {/* Discount — standalone field on the schema, applied to every variant */}
                 <div className="col-md-4">
                   <label className="form-label" htmlFor="discount">Discount (%)</label>
                   <input
-                    className={`form-control ${show && error.discount ? "is-invalid" : ""}`}
+                    className="form-control"
                     id="discount" type="number" name="discount"
+                    min="0" max="100"
                     value={data.discount} onChange={getInputData}
                     placeholder="Enter Discount"
                   />
-                  {show && error.discount && <div className="text-danger small mt-1">{error.discount}</div>}
-                </div>
-
-                {/* Final Price (read-only preview) */}
-                <div className="col-md-4">
-                  <label className="form-label">Final Price (₹)</label>
-                  <input
-                    className="form-control bg-light" type="number" readOnly
-                    value={
-                      data.basePrice && data.discount !== undefined
-                        ? Math.round(data.basePrice - (data.basePrice * data.discount) / 100)
-                        : 0
-                    }
-                    placeholder="Auto-calculated"
-                  />
-                  <div className="text-muted small mt-1">Calculated automatically</div>
+                  <div className="text-muted small mt-1">
+                    Optional. Final price per variant is calculated automatically.
+                  </div>
                 </div>
 
                 {/* Description */}
