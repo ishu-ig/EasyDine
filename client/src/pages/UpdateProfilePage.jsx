@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import imageValidator from '../FormValidators/imageValidator'
 import formValidator from '../FormValidators/formValidator'
 import { useNavigate, Link } from 'react-router-dom'
+import NotLoggedInModal from '../Components/NoLoggedInModel'
 
 export default function UpdateProfilePage() {
     let [data, setData] = useState({
@@ -19,6 +20,7 @@ export default function UpdateProfilePage() {
     let [isSaving, setIsSaving] = useState(false)
     let [defaultAddress, setDefaultAddress] = useState(null)
     let [loadingAddress, setLoadingAddress] = useState(true)
+    let [loginModal, setLoginModal] = useState({ visible: false, message: "" })
     let navigate = useNavigate()
 
     function getInputData(e) {
@@ -38,43 +40,68 @@ export default function UpdateProfilePage() {
         setData((old) => ({ ...old, [name]: value }))
     }
 
-    async function postData(e) {
+   async function postData(e) {
         e.preventDefault()
         let error = Object.values(errorMessage).find((x) => x !== "")
         if (error) {
             setShow(true)
-        } else {
-            setIsSaving(true)
-            try {
-                let formData = new FormData()
-                formData.append("_id", data._id)
-                formData.append("name", data.name)
-                formData.append("phone", data.phone)
+            return
+        }
+
+        if (!data._id) {
+            alert("Profile hasn't finished loading yet — please wait a moment and try again.")
+            return
+        }
+
+        setIsSaving(true)
+        try {
+            let formData = new FormData()
+            formData.append("_id", data._id)
+            formData.append("name", data.name)
+            formData.append("phone", data.phone)
+            // Only append pic if it's an actual new File — appending the
+            // existing URL string back would send a bogus "file" field
+            // to the upload middleware and could overwrite a working pic
+            // with garbage.
+            if (data.pic instanceof File) {
                 formData.append("pic", data.pic)
-                let response = await fetch(`${process.env.REACT_APP_BACKEND_SERVER}/api/user/${localStorage.getItem("userid")}`, {
-                    method: "PUT",
-                    headers: { "authorization": localStorage.getItem("token") },
-                    body: formData
-                })
-                response = await response.json()
-                if (response.result === "Done") navigate("/profile")
-                else alert("Something Went Wrong")
-            } catch (error) {
-                alert("Internal Server Error")
-            } finally {
-                setIsSaving(false)
             }
+
+            let response = await fetch(`${process.env.REACT_APP_BACKEND_SERVER}/api/user/${data._id}`, {
+                method: "PUT",
+                headers: { "authorization": localStorage.getItem("token") },
+                body: formData
+            })
+            response = await response.json()
+            if (response.result === "Done") navigate("/profile")
+            else alert(response.reason || "Something Went Wrong")
+        } catch (error) {
+            alert("Internal Server Error")
+        } finally {
+            setIsSaving(false)
         }
     }
 
     useEffect(() => {
+        const userId = localStorage.getItem("userid")
+        const token = localStorage.getItem("token")
+
+        if (!userId || !token) {
+            setLoginModal({
+                visible: true,
+                message: "Log in to edit your profile.",
+            })
+            setLoadingAddress(false)
+            return
+        }
+
         (async () => {
             try {
-                let response = await fetch(`${process.env.REACT_APP_BACKEND_SERVER}/api/user/${localStorage.getItem("userid")}`, {
+                let response = await fetch(`${process.env.REACT_APP_BACKEND_SERVER}/api/user/${userId}`, {
                     method: "GET",
                     headers: {
                         'content-type': 'application/json',
-                        "authorization": localStorage.getItem("token")
+                        "authorization": token
                     },
                 })
                 response = await response.json()
@@ -83,19 +110,21 @@ export default function UpdateProfilePage() {
                     if (response.data.pic) {
                         setPreviewUrl(response.data.pic)
                     }
+                } else {
+                    setLoginModal({
+                        visible: true,
+                        message: "Your session has expired. Please log in again.",
+                    })
                 }
             } catch (error) {
-                alert("Internal Server Error")
+                console.error("Failed to load profile:", error)
             }
         })()
 
-        // Pull the saved addresses and surface whichever one is marked
-        // default — the profile page only needs to show it, not edit it.
         ;(async () => {
             try {
-                const userId = localStorage.getItem("userid")
                 let response = await fetch(`${process.env.REACT_APP_BACKEND_SERVER}/api/address/user/${userId}`, {
-                    headers: { authorization: localStorage.getItem("token") }
+                    headers: { authorization: token }
                 })
                 response = await response.json()
                 if (response.result === "Done") {
@@ -109,9 +138,14 @@ export default function UpdateProfilePage() {
             }
         })()
     }, [])
-
     return (
         <>
+         <NotLoggedInModal
+                visible={loginModal.visible}
+                message={loginModal.message}
+                navigate={navigate}
+                onClose={() => setLoginModal({ visible: false, message: "" })}
+            />
             <style>{`
                 @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=DM+Sans:wght@300;400;500&display=swap');
 

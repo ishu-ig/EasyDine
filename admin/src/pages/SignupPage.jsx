@@ -287,22 +287,20 @@ function handleUsernameChange(e) {
 
           {/* Brand */}
           <Link className="auth-brand" to="/">
-            <span className="brand-icon">
-              <i className="bi bi-grid-1x2-fill" aria-hidden="true"></i>
+            <span
+              className="brand-icon"
+              style={{
+                background: "linear-gradient(135deg, #2563eb 0%, #3b82f6 100%)",
+                boxShadow: "0 4px 14px rgba(37,99,235,0.35)",
+              }}
+            >
+              <i className="bi bi-speedometer2" aria-hidden="true"></i>
             </span>
             <span>
-              <strong>adminHMD</strong>
-              <small>Create your adminHMD account.</small>
+              <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.1rem" }}>EasyDine Admin</strong>
+              <small>Register your restaurant or partner account.</small>
             </span>
           </Link>
-
-          {/* Hero image */}
-          <div className="auth-visual">
-            <img
-              src="/images/png/dasher-ui-bootstrap-5.jpg"
-              alt="adminHMD dashboard interface"
-            />
-          </div>
 
           {/* Form */}
           <form
@@ -311,9 +309,9 @@ function handleUsernameChange(e) {
             onSubmit={handleSubmit}
           >
             <div className="mb-4">
-              <p className="eyebrow mb-1">Secure Access</p>
-              <h1 className="h3 mb-1">Register</h1>
-              <p className="text-muted mb-0">Create your account.</p>
+              <p className="eyebrow mb-1">Join the Network</p>
+              <h1 className="h3 mb-1">Create Account</h1>
+              <p className="text-muted mb-0">Get started with your EasyDine management portal.</p>
             </div>
 
             {error && (

@@ -100,12 +100,12 @@ export default function Sidebar({ onLinkClick }) {
     <aside className="admin-sidebar" id="adminSidebar" aria-label="Main navigation">
       <div className="sidebar-header">
         <NavLink className="brand-mark" to="/" aria-label="Dashboard">
-          <span className="brand-icon">
-            <i className="bi bi-grid-1x2-fill" aria-hidden="true"></i>
+          <span className="brand-icon" style={{ background: "linear-gradient(135deg, #2563eb 0%, #3b82f6 100%)", boxShadow: "0 4px 14px rgba(37,99,235,0.35)" }}>
+            <i className="bi bi-speedometer2" aria-hidden="true"></i>
           </span>
           <span className="brand-copy">
-            <span className="brand-title">adminHMD</span>
-            <span className="brand-subtitle">Admin Template</span>
+            <span className="brand-title" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontWeight: 800, letterSpacing: "-0.01em" }}>EasyDine</span>
+            <span className="brand-subtitle" style={{ fontSize: "0.72rem", color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 600 }}>Admin Portal</span>
           </span>
         </NavLink>
       </div>

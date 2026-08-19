@@ -211,7 +211,7 @@ export default function ResturentCreateProduct() {
     if (data.pic) formData.append("pic", data.pic);
 
     dispatch(createProduct(formData));
-    navigate("/product");
+    navigate(`/resturentProduct/${localStorage.getItem("role")}/${localStorage.getItem("userid")}`);
   }
 
   return (

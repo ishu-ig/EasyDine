@@ -26,9 +26,9 @@ export default function ProfilePage() {
   }, []);
   return (
     <>
-      <HeroSection title={`${data.role} Profile`} />
+      <HeroSection title={`${data?.role} Profile`} />
       <div className="container">
-        <Profile title={data.role || "No Role Assigned"} />
+        <Profile title={data?.role || "No Role Assigned"} />
       </div>
     </>
   )

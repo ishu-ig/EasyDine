@@ -6,6 +6,7 @@ import { getSubcategory } from "../Redux/ActionCreators/SubcategoryActionCreator
 import { getResturent } from "../Redux/ActionCreators/ResturentActionCreators";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
+import NotLoggedInModal from "../Components/NoLoggedInModel";
 
 /*
  * Product schema stores price per-variant (Half / Full), each with its
@@ -21,6 +22,8 @@ function getDefaultVariant(product) {
   if (full && full.available) return full;
   return half || full || product.variants[0] || null;
 }
+
+
 
 function getDisplayPrice(product) {
   return getDefaultVariant(product)?.finalPrice ?? 0;
@@ -262,6 +265,7 @@ export default function ProductPage({ show }) {
   // ── Logged-in user's city (used for "My City Only" product filter) ──
   const [userCity, setUserCity] = useState("");
   const [cityOnly, setCityOnly] = useState(true);
+  const [loginModal, setLoginModal] = useState({ visible: false, message: "" });
 
   const [searchParams] = useSearchParams();
   const dispatch = useDispatch();
@@ -280,35 +284,50 @@ export default function ProductPage({ show }) {
   }, [dispatch]);
 
   // ── Fetch logged-in user, extract city for "My City Only" filter ──
-  useEffect(() => {
-    (async () => {
-      try {
-        let response = await fetch(
-          `${process.env.REACT_APP_BACKEND_SERVER}/api/user/${localStorage.getItem("userid")}`,
-          {
-            method: "GET",
-            headers: {
-              "content-type": "application/json",
-              "authorization": localStorage.getItem("token"),
-            },
-          }
-        );
-        response = await response.json();
-        if (response.data) {
-          const city =
-            response.data.defaultAddress?.city ||
-            response.data.permanentLocation?.city ||
-            "";
-          setUserCity(city);
-        } else {
-          navigate("/login");
+useEffect(() => {
+  const userId = localStorage.getItem("userid");
+  const token = localStorage.getItem("token");
+  const isLogin = localStorage.getItem("login"); // however you're tracking this flag
+
+  if (!isLogin || !userId || !token) {
+    setLoginModal({
+      visible: true,
+      message: "Please log in to view personalized product listings.",
+    });
+    return;
+  }
+
+  (async () => {
+    try {
+      let response = await fetch(
+        `${process.env.REACT_APP_BACKEND_SERVER}/api/user/${userId}`,
+        {
+          method: "GET",
+          headers: {
+            "content-type": "application/json",
+            authorization: token,
+          },
         }
-      } catch (err) {
-        console.error("Failed to fetch user:", err);
+      );
+      response = await response.json();
+      if (response.data) {
+        const city =
+          response.data.defaultAddress?.city ||
+          response.data.permanentLocation?.city ||
+          "";
+        setUserCity(city);
+      } else {
+        setLoginModal({
+          visible: true,
+          message: "Your session has expired. Please log in again.",
+        });
       }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    } catch (err) {
+      console.error("Failed to fetch user:", err);
+    }
+  })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+}, []);
 
   useEffect(() => {
     const mcP = searchParams.get("mc") ?? "All";
@@ -758,6 +777,13 @@ export default function ProductPage({ show }) {
         .pp-drawer-close:hover { background: rgba(255,255,255,0.3); }
         .pp-drawer-body { padding: 18px 16px 0; }
       `}</style>
+
+       <NotLoggedInModal
+      visible={loginModal.visible}
+      message={loginModal.message}
+      navigate={navigate}
+      onClose={() => setLoginModal({ visible: false, message: "" })}
+    />
 
       <ProductPageHeader resultCount={visibleData.length} />
 

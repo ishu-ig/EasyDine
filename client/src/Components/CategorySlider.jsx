@@ -208,24 +208,28 @@ export default function CategorySlider({ title, data, type }) {
                   to={`/product?${type}=${item.name}`}
                   style={{
                     display: "inline-block",
-                    background: "transparent",
-                    border: "2px solid var(--primary)",
+                    background: "rgba(200,64,10,0.06)",
+                    border: "1.5px solid var(--primary)",
                     color: "var(--primary)",
                     borderRadius: 50,
-                    padding: "6px 18px",
-                    fontSize: "0.78rem",
+                    padding: "7px 20px",
+                    fontSize: "0.8rem",
                     fontWeight: 700,
                     letterSpacing: "0.03em",
                     textDecoration: "none",
-                    transition: "all 0.25s",
+                    transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
                   }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.background = "var(--primary)";
+                    e.currentTarget.style.background = "linear-gradient(135deg, var(--primary), var(--primary-light))";
                     e.currentTarget.style.color = "white";
+                    e.currentTarget.style.boxShadow = "0 6px 18px rgba(200,64,10,0.3)";
+                    e.currentTarget.style.transform = "translateY(-2px)";
                   }}
                   onMouseLeave={(e) => {
-                    e.currentTarget.style.background = "transparent";
+                    e.currentTarget.style.background = "rgba(200,64,10,0.06)";
                     e.currentTarget.style.color = "var(--primary)";
+                    e.currentTarget.style.boxShadow = "none";
+                    e.currentTarget.style.transform = "translateY(0)";
                   }}
                 >
                   Explore →

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 import socket from "../utils/Socket"; // the real shared socket.io-client instance
 
 const deliveryIcon = new L.Icon({
@@ -104,15 +105,54 @@ export default function LiveOrderTracking({ orderId, userId }) {
     const center = position || restaurant || { lat: 20.5937, lng: 78.9629 };
 
     return (
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <strong>{status || "Waiting for update…"}</strong>
-                <span style={{ fontSize: "12px", color: connected ? "#2e7d32" : "#c62828" }}>
-                    {connected ? "● Live" : "○ Reconnecting…"}
+        <div
+            style={{
+                background: "#fff",
+                border: "1px solid rgba(200,64,10,0.12)",
+                borderRadius: 16,
+                boxShadow: "0 8px 30px rgba(28,16,9,0.06)",
+                padding: "20px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "16px"
+            }}
+        >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+                <div>
+                    <span style={{ fontSize: "0.74rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "#C8400A" }}>
+                        Delivery Status
+                    </span>
+                    <h5 style={{ margin: 0, fontWeight: 800, color: "#1C1009" }}>
+                        {status || "Preparing Order…"}
+                    </h5>
+                </div>
+                <span
+                    style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        padding: "4px 12px",
+                        borderRadius: 50,
+                        fontSize: "0.78rem",
+                        fontWeight: 700,
+                        background: connected ? "rgba(16,185,129,0.1)" : "rgba(239,68,68,0.1)",
+                        color: connected ? "#059669" : "#dc2626"
+                    }}
+                >
+                    <span
+                        style={{
+                            width: 8,
+                            height: 8,
+                            borderRadius: "50%",
+                            background: connected ? "#10b981" : "#ef4444",
+                            animation: connected ? "pulseLive 1.8s infinite" : "none"
+                        }}
+                    />
+                    {connected ? "Live Stream Connected" : "Connecting…"}
                 </span>
             </div>
 
-            <div style={{ height: "360px", width: "100%", borderRadius: "8px", overflow: "hidden" }}>
+            <div style={{ height: "420px", width: "100%", borderRadius: "12px", overflow: "hidden", border: "1px solid rgba(0,0,0,0.08)", position: "relative", zIndex: 1 }}>
                 <MapContainer center={center} zoom={14} style={{ height: "100%", width: "100%" }}>
                     <TileLayer
                         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -121,13 +161,13 @@ export default function LiveOrderTracking({ orderId, userId }) {
 
                     {position && (
                         <Marker position={position} icon={deliveryIcon}>
-                            <Popup>Delivery partner</Popup>
+                            <Popup>🛵 Delivery Partner (Live)</Popup>
                         </Marker>
                     )}
 
                     {restaurant?.lat != null && (
                         <Marker position={{ lat: restaurant.lat, lng: restaurant.lng }} icon={restaurantIcon}>
-                            <Popup>{restaurant.name}</Popup>
+                            <Popup>🍽️ {restaurant.name || "Restaurant Pickup"}</Popup>
                         </Marker>
                     )}
 
@@ -135,10 +175,40 @@ export default function LiveOrderTracking({ orderId, userId }) {
                 </MapContainer>
             </div>
 
-            {!position && (
-                <p style={{ fontSize: "13px", color: "#666" }}>
-                    Waiting for the delivery partner's location…
-                </p>
+            {!position ? (
+                <div
+                    style={{
+                        padding: "12px 16px",
+                        borderRadius: 10,
+                        background: "rgba(200,64,10,0.05)",
+                        border: "1px solid rgba(200,64,10,0.1)",
+                        fontSize: "0.86rem",
+                        color: "#7A6E65",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 10
+                    }}
+                >
+                    <i className="fa fa-info-circle text-primary"></i>
+                    <span>Waiting for delivery partner's GPS broadcast. Map will auto-update as soon as movement begins.</span>
+                </div>
+            ) : (
+                <div
+                    style={{
+                        padding: "12px 16px",
+                        borderRadius: 10,
+                        background: "rgba(16,185,129,0.06)",
+                        border: "1px solid rgba(16,185,129,0.15)",
+                        fontSize: "0.86rem",
+                        color: "#065f46",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 10
+                    }}
+                >
+                    <i className="fa fa-map-pin text-success"></i>
+                    <span>Delivery partner position is actively broadcasting in real time.</span>
+                </div>
             )}
         </div>
     );

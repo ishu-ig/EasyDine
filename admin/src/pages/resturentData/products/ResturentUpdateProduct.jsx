@@ -201,7 +201,7 @@ export default function ResturentUpdateProduct() {
     if (data.pic) formData.append("pic", data.pic);
 
     dispatch(updateProduct(formData));
-    navigate("/product");
+    navigate(`/resturentProduct/${localStorage.getItem("role")}/${localStorage.getItem("userid")}`);
   }
 
   const previewSrc = data.pic ? URL.createObjectURL(data.pic) : existingPic;

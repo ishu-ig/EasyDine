@@ -1,7 +1,7 @@
 import { io } from "socket.io-client";
 
 // Point this at your deployed API in production via an env var
-const SOCKET_URL = process.env.REACT_APP_API_URL || "http://localhost:8000";
+const SOCKET_URL = process.env.REACT_APP_BACKEND_SERVER || process.env.REACT_APP_API_URL || "http://localhost:8000";
 
 // A single shared socket instance — imported wherever needed instead of
 // creating a new connection per component (which would multiply sockets

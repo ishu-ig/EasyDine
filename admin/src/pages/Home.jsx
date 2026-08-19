@@ -326,30 +326,80 @@ export default function Home() {
                 )}
 
                 {/* ── Revenue banner ── */}
-                <div className="panel mb-3" style={{ background: "linear-gradient(135deg, var(--bs-primary) 0%, #0a3880 100%)", border: "none" }}>
-                    <div className="d-flex align-items-center justify-content-between flex-wrap gap-3">
+                <div
+                    className="panel mb-4"
+                    style={{
+                        background: "linear-gradient(135deg, #1e3a8a 0%, #1e40af 50%, #2563eb 100%)",
+                        border: "none",
+                        borderRadius: "var(--radius-lg)",
+                        boxShadow: "0 12px 36px rgba(30, 58, 138, 0.25)",
+                        padding: "1.75rem",
+                        position: "relative",
+                        overflow: "hidden",
+                    }}
+                >
+                    <div
+                        style={{
+                            position: "absolute",
+                            top: -60,
+                            right: -60,
+                            width: 200,
+                            height: 200,
+                            background: "radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 70%)",
+                            pointerEvents: "none",
+                        }}
+                    />
+                    <div className="d-flex align-items-center justify-content-between flex-wrap gap-3" style={{ position: "relative", zIndex: 1 }}>
                         <div>
-                            <p className="text-white-50 mb-1" style={{ fontSize: 12, textTransform: "uppercase", letterSpacing: ".07em", fontWeight: 700 }}>Total Revenue Collected</p>
-                            <p className="text-white mb-0" style={{ fontSize: 32, fontWeight: 800, letterSpacing: "-.02em" }}>
+                            <div className="d-flex align-items-center gap-2 mb-2">
+                                <span className="badge" style={{ background: "rgba(255,255,255,0.18)", color: "#fff", fontSize: 11, fontWeight: 700, letterSpacing: ".06em", textTransform: "uppercase" }}>
+                                    Live Financial Summary
+                                </span>
+                            </div>
+                            <p className="text-white mb-0" style={{ fontSize: "clamp(1.8rem, 3.5vw, 2.5rem)", fontWeight: 800, letterSpacing: "-.02em" }}>
                                 {fmt(totalRevenue)}
                             </p>
+                            <p className="text-white-50 mb-0 mt-1" style={{ fontSize: "0.85rem" }}>
+                                Total collected revenue across all verified transactions
+                            </p>
                         </div>
-                        <div className="d-flex align-items-center justify-content-center rounded-3"
-                            style={{ width: 54, height: 54, background: "rgba(255,255,255,.15)", fontSize: 22, color: "#fff" }}>
+                        <div
+                            className="d-flex align-items-center justify-content-center rounded-circle"
+                            style={{
+                                width: 56,
+                                height: 56,
+                                background: "rgba(255,255,255,0.15)",
+                                backdropFilter: "blur(8px)",
+                                fontSize: 24,
+                                color: "#fff",
+                                border: "1px solid rgba(255,255,255,0.25)",
+                            }}
+                        >
                             <i className="bi bi-graph-up-arrow"></i>
                         </div>
                     </div>
-                    <div className="d-flex flex-wrap gap-3 mt-3 pt-3" style={{ borderTop: "1px solid rgba(255,255,255,.15)" }}>
+                    <div className="d-flex flex-wrap gap-2 gap-md-3 mt-4 pt-3" style={{ borderTop: "1px solid rgba(255,255,255,0.15)", position: "relative", zIndex: 1 }}>
                         {[
-                            { icon: "bi-check-circle",   label: `Collected: ${fmt(totalRevenue)}`         },
-                            { icon: "bi-clock",          label: `Pending: ${fmt(totalRevenuePending)}`    },
-                            { icon: "bi-bag-check",      label: `${deliveredOrders} Delivered`            },
-                            { icon: "bi-x-circle",       label: `${cancelledOrders} Cancelled`            },
-                            { icon: "bi-egg-fried",      label: `${D.products.length} Products`           },
-                            { icon: "bi-envelope-paper", label: `${D.newsletters.length} Subscribers`     },
+                            { icon: "bi-check-circle-fill", label: `Collected: ${fmt(totalRevenue)}`, bg: "rgba(16, 185, 129, 0.2)" },
+                            { icon: "bi-clock-history",    label: `Pending: ${fmt(totalRevenuePending)}`, bg: "rgba(245, 158, 11, 0.2)" },
+                            { icon: "bi-bag-check-fill",   label: `${deliveredOrders} Delivered`, bg: "rgba(255, 255, 255, 0.12)" },
+                            { icon: "bi-x-circle-fill",     label: `${cancelledOrders} Cancelled`, bg: "rgba(239, 68, 68, 0.2)" },
+                            { icon: "bi-box-seam-fill",    label: `${D.products.length} Products`, bg: "rgba(255, 255, 255, 0.12)" },
+                            { icon: "bi-envelope-paper-fill", label: `${D.newsletters.length} Subscribers`, bg: "rgba(255, 255, 255, 0.12)" },
                         ].map((s, i) => (
-                            <span key={i} className="text-white-50 d-flex align-items-center gap-2" style={{ fontSize: 13 }}>
-                                <i className={`bi ${s.icon} text-white`}></i> {s.label}
+                            <span
+                                key={i}
+                                className="d-inline-flex align-items-center gap-2 px-3 py-1 text-white"
+                                style={{
+                                    fontSize: "0.82rem",
+                                    fontWeight: 600,
+                                    background: s.bg,
+                                    backdropFilter: "blur(6px)",
+                                    borderRadius: "50px",
+                                    border: "1px solid rgba(255,255,255,0.15)",
+                                }}
+                            >
+                                <i className={`bi ${s.icon}`}></i> {s.label}
                             </span>
                         ))}
                     </div>
@@ -808,17 +858,43 @@ export default function Home() {
                             <div className="row g-2">
                                 {quickActions.map((q, i) => (
                                     <div key={i} className="col-6">
-                                        <Link to={q.to} className="d-flex align-items-center gap-2 p-2 rounded-2 text-decoration-none"
+                                        <Link
+                                            to={q.to}
+                                            className="d-flex align-items-center gap-2 p-2 px-3 rounded-3 text-decoration-none"
                                             style={{
-                                                background: "var(--bs-secondary-bg)",
-                                                border: "1px solid var(--bs-border-color)",
-                                                borderLeft: `3px solid ${q.color}`,
-                                                fontSize: 12, fontWeight: 600,
-                                                color: "var(--bs-secondary-color)",
-                                                transition: "background .2s",
-                                            }}>
-                                            <i className={`bi ${q.icon}`} style={{ color: q.color, fontSize: 14 }}></i>
-                                            {q.label}
+                                                background: "var(--admin-surface-soft)",
+                                                border: "1px solid var(--admin-border)",
+                                                fontSize: "0.82rem",
+                                                fontWeight: 600,
+                                                color: "var(--admin-text)",
+                                                transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+                                            }}
+                                            onMouseEnter={(e) => {
+                                                e.currentTarget.style.transform = "translateY(-2px)";
+                                                e.currentTarget.style.boxShadow = "0 4px 14px rgba(0,0,0,0.06)";
+                                                e.currentTarget.style.borderColor = q.color;
+                                            }}
+                                            onMouseLeave={(e) => {
+                                                e.currentTarget.style.transform = "translateY(0)";
+                                                e.currentTarget.style.boxShadow = "none";
+                                                e.currentTarget.style.borderColor = "var(--admin-border)";
+                                            }}
+                                        >
+                                            <div
+                                                style={{
+                                                    width: 28,
+                                                    height: 28,
+                                                    borderRadius: 6,
+                                                    background: `${q.color}15`,
+                                                    display: "flex",
+                                                    alignItems: "center",
+                                                    justifyContent: "center",
+                                                    flexShrink: 0,
+                                                }}
+                                            >
+                                                <i className={`bi ${q.icon}`} style={{ color: q.color, fontSize: 13 }}></i>
+                                            </div>
+                                            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{q.label}</span>
                                         </Link>
                                     </div>
                                 ))}

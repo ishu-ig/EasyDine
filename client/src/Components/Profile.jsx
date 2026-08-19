@@ -1,32 +1,58 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import NotLoggedInModal from './NoLoggedInModel';
 
 export default function Profile({ title }) {
     const [data, setData] = useState({});
     const [defaultAddress, setDefaultAddress] = useState(null);
+     const [loginModal, setLoginModal] = useState({ visible: false, message: "" });
     const navigate = useNavigate();
 
-    useEffect(() => {
-        (async () => {
-            let response = await fetch(`${process.env.REACT_APP_BACKEND_SERVER}/api/user/${localStorage.getItem("userid")}`, {
-                method: "GET",
-                headers: {
-                    "content-type": "application/json",
-                    "authorization": localStorage.getItem("token")
-                }
-            });
-            response = await response.json();
-            if (response.data) setData(response.data);
-            else navigate("/login");
-        })();
+useEffect(() => {
+        const userId = localStorage.getItem("userid");
+        const token = localStorage.getItem("token");
 
-      
+        if (!userId || !token) {
+            setLoginModal({
+                visible: true,
+                message: "Log in to view your profile.",
+            });
+            return; // skip both fetches entirely — no point calling
+                    // /api/user/null or /api/address/user/null
+        }
+
         (async () => {
             try {
-                const userId = localStorage.getItem("userid");
-                let response = await fetch(`${process.env.REACT_APP_BACKEND_SERVER}/api/address/user/${userId}`, {
-                    headers: { authorization: localStorage.getItem("token") }
-                });
+                let response = await fetch(
+                    `${process.env.REACT_APP_BACKEND_SERVER}/api/user/${userId}`,
+                    {
+                        method: "GET",
+                        headers: {
+                            "content-type": "application/json",
+                            authorization: token,
+                        },
+                    }
+                );
+                response = await response.json();
+                if (response.data) {
+                    setData(response.data);
+                } else {
+                    setLoginModal({
+                        visible: true,
+                        message: "Your session has expired. Please log in again.",
+                    });
+                }
+            } catch (error) {
+                console.error("Failed to load profile:", error);
+            }
+        })();
+
+        (async () => {
+            try {
+                let response = await fetch(
+                    `${process.env.REACT_APP_BACKEND_SERVER}/api/address/user/${userId}`,
+                    { headers: { authorization: token } }
+                );
                 response = await response.json();
                 if (response.result === "Done") {
                     const found = (response.data || []).find((a) => a.isDefault);
@@ -36,7 +62,7 @@ export default function Profile({ title }) {
                 // Non-fatal — the rest of the profile still renders without it.
             }
         })();
-    }, [navigate]);
+    }, []);
 
     const isCheckout = title === "Checkout";
 
@@ -65,6 +91,12 @@ export default function Profile({ title }) {
 
     return (
         <>
+        <NotLoggedInModal
+                visible={loginModal.visible}
+                message={loginModal.message}
+                navigate={navigate}
+                onClose={() => setLoginModal({ visible: false, message: "" })}
+            />
             <style>{`
                 .profile-layout {
                     display: flex;

@@ -6,6 +6,7 @@ import { getSubcategory } from "../Redux/ActionCreators/SubcategoryActionCreator
 import { getResturent } from "../Redux/ActionCreators/ResturentActionCreators";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
+import NotLoggedInModal from "../Components/NoLoggedInModel";
 
 /*
  * Product schema stores price per-variant (Half / Full), each with its
@@ -163,34 +164,34 @@ function ProductPageHeader({ resultCount }) {
 
           {/* Result count badge */}
           {typeof resultCount === "number" && (
-  <div
-    style={{
-      display: "flex",
-      alignItems: "center",
-      gap: 8,
-      background: "rgba(255,255,255,0.08)",
-      border: "1px solid rgba(255,255,255,0.15)",
-      borderRadius: 50,
-      padding: "clamp(8px, 2vw, 10px) clamp(12px, 3vw, 18px)",
-    }}
-  >
-    <i
-      className="fa fa-fire pp-fire-icon d-sm-none"
-      style={{ color: "var(--secondary)", fontSize: "0.85rem" }}
-    ></i>
-    <span
-      className="pp-dish-badge-text"
-      style={{
-        color: "#fff",
-        fontSize: "clamp(0.78rem, 2vw, 0.85rem)",
-        fontWeight: 600,
-        whiteSpace: "nowrap",
-      }}
-    >
-      {resultCount} dish{resultCount !== 1 ? "es" : ""} available
-    </span>
-  </div>
-)}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                background: "rgba(255,255,255,0.08)",
+                border: "1px solid rgba(255,255,255,0.15)",
+                borderRadius: 50,
+                padding: "clamp(8px, 2vw, 10px) clamp(12px, 3vw, 18px)",
+              }}
+            >
+              <i
+                className="fa fa-fire pp-fire-icon d-sm-none"
+                style={{ color: "var(--secondary)", fontSize: "0.85rem" }}
+              ></i>
+              <span
+                className="pp-dish-badge-text"
+                style={{
+                  color: "#fff",
+                  fontSize: "clamp(0.78rem, 2vw, 0.85rem)",
+                  fontWeight: 600,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {resultCount} dish{resultCount !== 1 ? "es" : ""} available
+              </span>
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -252,7 +253,11 @@ function FilterPill({ to, active, label, disabled }) {
         padding: "8px 14px",
         fontSize: "0.82rem",
         fontWeight: active ? 700 : 500,
-        color: disabled ? "var(--gray)" : active ? "var(--primary)" : "var(--dark)",
+        color: disabled
+          ? "var(--gray)"
+          : active
+            ? "var(--primary)"
+            : "var(--dark)",
         background: active ? "rgba(200,64,10,0.08)" : "transparent",
         borderLeft: active
           ? "3px solid var(--primary)"
@@ -438,6 +443,7 @@ export default function ResturentProductPage({ show }) {
 
   // ── Logged-in user's city (used for "Nearest to You" restaurant sort) ──
   const [userCity, setUserCity] = useState("");
+  const [loginModal, setLoginModal] = useState({ visible: false, message: "" });
 
   // ── Single sort control, shared by dish ordering and restaurant-section
   // ordering. See `sortedData` / `resturentOrder` below for how one value
@@ -463,15 +469,27 @@ export default function ResturentProductPage({ show }) {
 
   // ── Fetch logged-in user, extract city for "nearest" restaurant sort ──
   useEffect(() => {
+    const userId = localStorage.getItem("userid");
+    const token = localStorage.getItem("token");
+    const isLogin = localStorage.getItem("login");
+
+    if (!isLogin || !userId || !token) {
+      setLoginModal({
+        visible: true,
+        message: "Please log in to view restaurant menus.",
+      });
+      return;
+    }
+
     (async () => {
       try {
         let response = await fetch(
-          `${process.env.REACT_APP_BACKEND_SERVER}/api/user/${localStorage.getItem("userid")}`,
+          `${process.env.REACT_APP_BACKEND_SERVER}/api/user/${userId}`,
           {
             method: "GET",
             headers: {
               "content-type": "application/json",
-              authorization: localStorage.getItem("token"),
+              authorization: token,
             },
           },
         );
@@ -483,7 +501,10 @@ export default function ResturentProductPage({ show }) {
             "";
           setUserCity(city);
         } else {
-          navigate("/login");
+          setLoginModal({
+            visible: true,
+            message: "Your session has expired. Please log in again.",
+          });
         }
       } catch (err) {
         console.error("Failed to fetch user:", err);
@@ -1058,6 +1079,13 @@ export default function ResturentProductPage({ show }) {
           .pp-dish-badge-text { display: none; }
         }
       `}</style>
+
+      <NotLoggedInModal
+        visible={loginModal.visible}
+        message={loginModal.message}
+        navigate={navigate}
+        onClose={() => setLoginModal({ visible: false, message: "" })}
+      />
 
       <ProductPageHeader resultCount={visibleData.length} />
 

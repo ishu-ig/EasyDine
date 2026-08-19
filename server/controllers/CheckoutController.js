@@ -2,14 +2,8 @@ const Checkout = require("../models/Checkout")
 const Razorpay = require("razorpay")
 const mailer = require("../mailer/index")
 
-// Fields pulled from the top-level Checkout.resturent ref wherever an order
-// is returned. Adjust the select list to match whatever the Resturent
-// schema actually exposes (name is the only one guaranteed here).
 const RESTURENT_FIELDS = "name pic permanentLocation phone"
 
-// Nested populate config for the user's default address. Reused everywhere
-// a Checkout is fetched so the customer's saved address is always available
-// as data.user.defaultAddress.{address,city,state,pin} on the frontend.
 const USER_POPULATE = {
     path: "user",
     select: "name username email phone defaultAddress",

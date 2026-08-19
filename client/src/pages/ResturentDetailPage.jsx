@@ -5,6 +5,7 @@ import { getProduct } from "../Redux/ActionCreators/ProductActionCreators";
 import { getResturent } from "../Redux/ActionCreators/ResturentActionCreators";
 import Products from "../Components/Products";
 import { FaTimes } from "react-icons/fa";
+import NotLoggedInModal from "../Components/NoLoggedInModel";
 
 const SERVER = process.env.REACT_APP_BACKEND_SERVER;
 
@@ -602,6 +603,7 @@ export default function ResturentDetailPage() {
   const [submitting, setSubmitting] = useState(false);
   const [commentError, setCommentError] = useState("");
   const [commentSuccess, setSuccess] = useState("");
+  const [loginModal, setLoginModal] = useState({ visible: false, message: "" });
 
   useEffect(() => {
     dispatch(getResturent());
@@ -641,15 +643,17 @@ export default function ResturentDetailPage() {
   }, [fetchComments]);
 
   async function submitComment(e) {
-    e.preventDefault();
-    if (!localStorage.getItem("login")) {
-      navigate("/login");
-      return;
-    }
-    if (!commentText.trim()) {
-      setCommentError("Please write a comment.");
-      return;
-    }
+   if (!localStorage.getItem("login")) {
+    setLoginModal({
+      visible: true,
+      message: "Log in to write a review.",
+    });
+    return;
+  }
+  if (!commentText.trim()) {
+    setCommentError("Please write a comment.");
+    return;
+  }
     setSubmitting(true);
     setCommentError("");
     setSuccess("");
@@ -749,114 +753,143 @@ export default function ResturentDetailPage() {
     }
   }
 
-  async function postData(e) {
-    e.preventDefault();
-    setShow(true);
+async function postData(e) {
+  e.preventDefault();
+  setShow(true);
 
-    // Restaurant must be open to accept any booking at all.
-    if (!data.status) {
-      alert("This restaurant is currently closed and not accepting bookings.");
-      return;
-    }
-
-    if (!data.reservationDate) {
-      setErrorMessage((prev) => ({
-        ...prev,
-        reservationDate: "Date field is mandatory",
-      }));
-      return;
-    }
-    const selDate = new Date(data.reservationDate);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    if (selDate < today) {
-      setErrorMessage((prev) => ({
-        ...prev,
-        reservationDate: "Backdate not allowed",
-      }));
-      return;
-    }
-    if (!Array.isArray(data.timeSlots) || data.timeSlots.length === 0) {
-      setErrorMessage((prev) => ({
-        ...prev,
-        timeSlots: "Selecting at least one time slot is mandatory",
-      }));
-      return;
-    }
-
-    // Guard against a slot that was valid when added but has since
-    // passed (e.g. reservationDate is today and the clock moved on
-    // while the form sat open).
-    const validSlotsNow = filterSlotsForDate(
-      generateTimeSlots(data.openTime, data.closeTime),
-      data.reservationDate,
-    );
-    const stillValidSlots = data.timeSlots.filter((s) => validSlotsNow.includes(s));
-    if (stillValidSlots.length === 0) {
-      setErrorMessage((prev) => ({
-        ...prev,
-        timeSlots: "Your selected time slot(s) have already passed. Please choose another.",
-      }));
-      setData((prev) => ({ ...prev, timeSlots: [] }));
-      return;
-    }
-
-    if (data.seatAvailable > 0) {
-      if (localStorage.getItem("login")) {
-        if (window.confirm("Are you sure you want to make a booking?")) {
-          // ✅ Step 1: Create booking (status = pending for Net Banking)
-          let bookingRes = await fetch(`${SERVER}/api/booking`, {
-            method: "POST",
-            headers: { "content-type": "application/json",
-              "authorization": localStorage.getItem("token")
-             },
-            body: JSON.stringify({
-              user: localStorage.getItem("userid"),
-              bookingStatus: mode === "COD", // true only for COD
-              paymentStatus: "Pending",
-              paymentMode: mode,
-              seats: qty,
-              total: data.finalPrice * qty,
-              resturent: _id,
-              date: data.reservationDate,
-              time: stillValidSlots.join(", "),
-            }),
-          });
-          bookingRes = await bookingRes.json();
-
-          if (bookingRes.result === "Done") {
-            const bookingId = bookingRes.data._id;
-
-            if (mode === "COD") {
-              // ✅ COD: reduce seats immediately and confirm
-              let updRes = await fetch(`${SERVER}/api/resturent/user/${_id}`, {
-                method: "PUT",
-                headers: {
-                  "content-type": "application/json",
-                  authorization: localStorage.getItem("token"),
-                },
-                body: JSON.stringify({
-                  ...data,
-                  seatAvailable: data.seatAvailable - qty,
-                }),
-              });
-              updRes = await updRes.json();
-              navigate(`/confirmationBooking/${bookingId}`);
-            } else {
-              // ✅ Net Banking: go to payment — seats reduced only after payment verified
-              navigate(`/payment/booking/${bookingId}`);
-            }
-          }
-        }
-      } else {
-        alert("To book a seat, you need to log in.");
-        navigate("/login");
-      }
-    } else {
-      alert("No Seats Are Available");
-      setQty(0);
-    }
+  // Restaurant must be open to accept any booking at all.
+  if (!data.status) {
+    alert("This restaurant is currently closed and not accepting bookings.");
+    return;
   }
+
+  // ── Check login before anything else ──
+  // Checked early so the person isn't asked to fill out date/slots/seats
+  // only to discover at the very end that they need to log in — which
+  // would also blow away everything they'd just entered, since
+  // navigate("/login") unmounts this page.
+  if (!localStorage.getItem("login")) {
+    setLoginModal({
+      visible: true,
+      message: "Log in to reserve a table.",
+    });
+    return;
+  }
+
+  if (!data.reservationDate) {
+    setErrorMessage((prev) => ({
+      ...prev,
+      reservationDate: "Date field is mandatory",
+    }));
+    return;
+  }
+  const selDate = new Date(data.reservationDate);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (selDate < today) {
+    setErrorMessage((prev) => ({
+      ...prev,
+      reservationDate: "Backdate not allowed",
+    }));
+    return;
+  }
+  if (!Array.isArray(data.timeSlots) || data.timeSlots.length === 0) {
+    setErrorMessage((prev) => ({
+      ...prev,
+      timeSlots: "Selecting at least one time slot is mandatory",
+    }));
+    return;
+  }
+
+  // Guard against a slot that was valid when added but has since
+  // passed (e.g. reservationDate is today and the clock moved on
+  // while the form sat open).
+  const validSlotsNow = filterSlotsForDate(
+    generateTimeSlots(data.openTime, data.closeTime),
+    data.reservationDate,
+  );
+  const stillValidSlots = data.timeSlots.filter((s) => validSlotsNow.includes(s));
+  if (stillValidSlots.length === 0) {
+    setErrorMessage((prev) => ({
+      ...prev,
+      timeSlots: "Your selected time slot(s) have already passed. Please choose another.",
+    }));
+    setData((prev) => ({ ...prev, timeSlots: [] }));
+    return;
+  }
+
+  if (data.seatAvailable <= 0) {
+    alert("No Seats Are Available");
+    setQty(0);
+    return;
+  }
+
+  // Login already confirmed above — no need to re-check here.
+  if (!window.confirm("Are you sure you want to make a booking?")) {
+    return;
+  }
+
+  try {
+    // ✅ Step 1: Create booking (status = pending for Net Banking)
+    let bookingRes = await fetch(`${SERVER}/api/booking`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: localStorage.getItem("token"),
+      },
+      body: JSON.stringify({
+        user: localStorage.getItem("userid"),
+        bookingStatus: mode === "COD", // true only for COD
+        paymentStatus: "Pending",
+        paymentMode: mode,
+        seats: qty,
+        total: data.finalPrice * qty,
+        resturent: _id,
+        date: data.reservationDate,
+        time: stillValidSlots.join(", "),
+      }),
+    });
+    bookingRes = await bookingRes.json();
+
+    if (bookingRes.result !== "Done") {
+      alert(bookingRes.reason || "Could not create your booking. Please try again.");
+      return;
+    }
+
+    const bookingId = bookingRes.data._id;
+
+    if (mode === "COD") {
+      // ✅ COD: reduce seats immediately and confirm
+      let updRes = await fetch(`${SERVER}/api/resturent/user/${_id}`, {
+        method: "PUT",
+        headers: {
+          "content-type": "application/json",
+          authorization: localStorage.getItem("token"),
+        },
+        body: JSON.stringify({
+          ...data,
+          seatAvailable: data.seatAvailable - qty,
+        }),
+      });
+      updRes = await updRes.json();
+
+      if (updRes.result !== "Done") {
+        console.error("Seat update failed after booking was created:", updRes);
+        // Booking already exists at this point — still route the user
+        // forward rather than stranding them, but this is worth
+        // surfacing/logging server-side for reconciliation.
+      }
+
+      navigate(`/confirmationBooking/${bookingId}`);
+    } else {
+      // ✅ Net Banking: go to payment — seats reduced only after payment verified
+      navigate(`/payment/booking/${bookingId}`);
+    }
+  } catch (error) {
+    console.error("Booking error:", error);
+    alert("Something went wrong while creating your booking. Please try again.");
+  }
+}
 
   /*
    * ── Share ──────────────────────────────────────────────────────────
@@ -918,6 +951,13 @@ export default function ResturentDetailPage() {
         .rdp-share-btn:hover  { background:rgba(255,255,255,0.32)!important; transform:scale(1.08) }
         select:focus, input:focus, textarea:focus { border-color:var(--primary)!important; box-shadow:0 0 0 3px rgba(200,64,10,0.12) }
       `}</style>
+
+      <NotLoggedInModal
+      visible={loginModal.visible}
+      message={loginModal.message}
+      navigate={navigate}
+      onClose={() => setLoginModal({ visible: false, message: "" })}
+    />
 
       <div style={S.page}>
         <div className="container-xxl py-5">

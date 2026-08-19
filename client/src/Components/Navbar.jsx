@@ -1,32 +1,50 @@
 import React, { useEffect, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
+import { getCart } from "../Redux/ActionCreators/CartActionCreators";
 
 export default function Navbar() {
   const [data, setData] = useState([]);
   const [scrolled, setScrolled] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const CartStateData = useSelector((state) => state.CartStateData) || [];
+
+  const cartCount = Array.isArray(CartStateData) ? CartStateData.length : 0;
 
   useEffect(() => {
-    (async () => {
-      try {
-        let response = await fetch(
-          `${process.env.REACT_APP_BACKEND_SERVER}/api/user/${localStorage.getItem("userid")}`,
-          {
-            method: "GET",
-            headers: {
-              "content-type": "application/json",
-              authorization: localStorage.getItem("token"),
-            },
+    dispatch(getCart());
+  }, [dispatch]);
+
+useEffect(() => {
+  const userId = localStorage.getItem("userid");
+  const token = localStorage.getItem("token");
+
+  if (!userId || !token) return; // not logged in — skip the fetch entirely
+
+  (async () => {
+    try {
+      let response = await fetch(
+        `${process.env.REACT_APP_BACKEND_SERVER}/api/user/${userId}`,
+        {
+          method: "GET",
+          headers: {
+            "content-type": "application/json",
+            authorization: token,
           },
-        );
-        response = await response.json();
-        setData(response.data);
-      } catch (error) {
-        console.error("Error fetching user data:", error);
-      }
-    })();
-  }, []);
+        },
+      );
+      response = await response.json();
+      setData(response.data);
+    } catch (error) {
+      console.error("Error fetching user data:", error);
+    }
+  })();
+}, []);
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 40);
@@ -41,6 +59,23 @@ export default function Navbar() {
       document.body.style.overflow = "";
     };
   }, [drawerOpen]);
+
+  // Close the search modal on Escape
+  useEffect(() => {
+    if (!searchOpen) return;
+    const handleKey = (e) => {
+      if (e.key === "Escape") setSearchOpen(false);
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [searchOpen]);
+
+  function handleSearchSubmit(e) {
+    e.preventDefault();
+    const q = searchQuery.trim();
+    setSearchOpen(false);
+    if (q) navigate(`/product?search=${encodeURIComponent(q)}`);
+  }
 
   function logout() {
     localStorage.clear();
@@ -284,6 +319,175 @@ export default function Navbar() {
           right: 0;
           z-index: 9999;
         }
+
+        /* ── Chat launcher button ── */
+        .sk-chat-fab {
+          position: fixed;
+          bottom: 24px;
+          right: 24px;
+          width: 56px;
+          height: 56px;
+          border-radius: 50%;
+          background: var(--primary, #c84010);
+          color: #fff;
+          border: none;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 1.3rem;
+          cursor: pointer;
+          box-shadow: 0 8px 24px rgba(200,64,10,0.35);
+          z-index: 1070;
+          transition: transform 0.2s ease, background 0.2s ease;
+        }
+        .sk-chat-fab:hover {
+          transform: translateY(-3px);
+          background: var(--accent, #1c1009);
+        }
+        .sk-chat-fab .fa-times {
+          font-size: 1.1rem;
+        }
+
+        /* ── Chat popup window ── */
+        .sk-chat-window {
+          position: fixed;
+          bottom: 92px;
+          right: 24px;
+          width: 320px;
+          max-width: calc(100vw - 32px);
+          background: #fff;
+          border-radius: var(--radius, 16px);
+          box-shadow: 0 20px 60px rgba(13,27,42,0.25);
+          border: 1px solid rgba(200,64,10,0.12);
+          overflow: hidden;
+          z-index: 1069;
+          opacity: 0;
+          transform: translateY(16px) scale(0.97);
+          pointer-events: none;
+          transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+        .sk-chat-window.open {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+          pointer-events: all;
+        }
+        .sk-chat-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 14px 16px;
+          background: var(--primary, #c84010);
+          color: #fff;
+        }
+        .sk-chat-header-title {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          font-family: 'Playfair Display', serif;
+          font-weight: 700;
+          font-size: 0.98rem;
+        }
+        .sk-chat-header-close {
+          background: rgba(255,255,255,0.15);
+          border: none;
+          border-radius: 50%;
+          width: 26px; height: 26px;
+          display: flex; align-items: center; justify-content: center;
+          color: #fff;
+          cursor: pointer;
+          font-size: 14px;
+          flex-shrink: 0;
+        }
+        .sk-chat-header-close:hover { background: rgba(255,255,255,0.28); }
+        .sk-chat-body {
+          padding: 24px 20px;
+          text-align: center;
+        }
+        .sk-chat-body i {
+          font-size: 2.2rem;
+          color: var(--primary, #c84010);
+          margin-bottom: 12px;
+          display: inline-block;
+        }
+        .sk-chat-body h6 {
+          font-family: 'Playfair Display', serif;
+          font-weight: 700;
+          font-size: 1rem;
+          color: var(--dark, #1c1009);
+          margin-bottom: 6px;
+        }
+        .sk-chat-body p {
+          font-size: 0.85rem;
+          color: var(--gray, #6b7280);
+          margin: 0;
+          line-height: 1.5;
+        }
+
+        /* ── Search modal ── */
+        .sk-search-overlay {
+          position: fixed;
+          inset: 0;
+          z-index: 1080;
+          background: rgba(10,5,3,0.55);
+          backdrop-filter: blur(4px);
+          display: flex;
+          align-items: flex-start;
+          justify-content: center;
+          padding: 96px 16px 16px;
+          opacity: 0;
+          pointer-events: none;
+          transition: opacity 0.25s ease;
+        }
+        .sk-search-overlay.open {
+          opacity: 1;
+          pointer-events: all;
+        }
+        .sk-search-box {
+          width: 100%;
+          max-width: 560px;
+          background: #fff;
+          border-radius: var(--radius, 16px);
+          box-shadow: 0 20px 60px rgba(13,27,42,0.3);
+          transform: translateY(-16px);
+          opacity: 0;
+          transition: transform 0.25s ease, opacity 0.25s ease;
+        }
+        .sk-search-box.open {
+          transform: translateY(0);
+          opacity: 1;
+        }
+        .sk-search-form {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          padding: 14px 18px;
+        }
+        .sk-search-input {
+          flex: 1;
+          border: none;
+          outline: none;
+          font-size: 0.95rem;
+          font-family: 'DM Sans', sans-serif;
+          color: var(--dark, #1c1009);
+          background: transparent;
+        }
+        .sk-search-input::placeholder {
+          color: var(--gray, #9ca3af);
+        }
+        .sk-search-close {
+          background: rgba(200,64,10,0.08);
+          border: none;
+          border-radius: 50%;
+          width: 28px; height: 28px;
+          display: flex; align-items: center; justify-content: center;
+          cursor: pointer;
+          font-size: 16px;
+          color: var(--dark, #1c1009);
+          flex-shrink: 0;
+          transition: background 0.2s;
+        }
+        .sk-search-close:hover { background: rgba(200,64,10,0.18); }
       `}</style>
 
       {/* ── Fixed Navbar Wrapper ── */}
@@ -376,12 +580,30 @@ export default function Navbar() {
               </h1>
             </Link>
 
-            {/* Mobile right: cart + hamburger */}
+            {/* Mobile right: search + cart + hamburger */}
             <div className="d-flex d-lg-none align-items-center gap-2 ms-auto">
+              <button
+                onClick={() => setSearchOpen(true)}
+                aria-label="Open search"
+                style={{
+                  background: "white",
+                  border: "1px solid rgba(200,64,10,0.12)",
+                  borderRadius: "50%",
+                  width: 38,
+                  height: 38,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
+                  color: "var(--dark)",
+                }}
+              >
+                <i className="fa fa-search" style={{ fontSize: "0.82rem" }}></i>
+              </button>
               <Link
                 to="/cart"
                 style={{
-                  background: "var(--primary)",
+                  background: "linear-gradient(135deg, var(--primary), var(--primary-light))",
                   border: "none",
                   borderRadius: "50%",
                   width: 38,
@@ -391,12 +613,37 @@ export default function Navbar() {
                   justifyContent: "center",
                   color: "white",
                   textDecoration: "none",
+                  position: "relative",
+                  boxShadow: "0 4px 12px rgba(200,64,10,0.3)",
                 }}
               >
                 <i
                   className="fa fa-shopping-cart"
                   style={{ fontSize: "0.82rem" }}
                 ></i>
+                {cartCount > 0 && (
+                  <span
+                    style={{
+                      position: "absolute",
+                      top: -4,
+                      right: -4,
+                      background: "#1A1A2E",
+                      color: "#fff",
+                      borderRadius: "50%",
+                      width: 18,
+                      height: 18,
+                      fontSize: "0.68rem",
+                      fontWeight: 800,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      border: "1.5px solid #fff",
+                    }}
+                    className="badge-bounce"
+                  >
+                    {cartCount}
+                  </span>
+                )}
               </Link>
               <button
                 className="sk-toggler"
@@ -432,6 +679,8 @@ export default function Navbar() {
               <div className="d-none d-lg-flex align-items-center ms-3 gap-2">
                 <button
                   className="btn-sm-square"
+                  onClick={() => setSearchOpen(true)}
+                  aria-label="Open search"
                   style={{
                     background: "white",
                     border: "1px solid rgba(200,64,10,0.12)",
@@ -455,7 +704,7 @@ export default function Navbar() {
                 <Link
                   to="/cart"
                   style={{
-                    background: "var(--primary)",
+                    background: "linear-gradient(135deg, var(--primary), var(--primary-light))",
                     border: "none",
                     borderRadius: "50%",
                     width: 36,
@@ -466,19 +715,44 @@ export default function Navbar() {
                     color: "white",
                     textDecoration: "none",
                     transition: "all 0.25s",
+                    position: "relative",
                     flexShrink: 0,
+                    boxShadow: "0 4px 12px rgba(200,64,10,0.25)",
                   }}
                   onMouseEnter={(e) =>
                     (e.currentTarget.style.background = "var(--accent)")
                   }
                   onMouseLeave={(e) =>
-                    (e.currentTarget.style.background = "var(--primary)")
+                    (e.currentTarget.style.background = "linear-gradient(135deg, var(--primary), var(--primary-light))")
                   }
                 >
                   <i
                     className="fa fa-shopping-cart"
                     style={{ fontSize: "0.8rem" }}
                   ></i>
+                  {cartCount > 0 && (
+                    <span
+                      style={{
+                        position: "absolute",
+                        top: -5,
+                        right: -5,
+                        background: "#1A1A2E",
+                        color: "#fff",
+                        borderRadius: "50%",
+                        width: 18,
+                        height: 18,
+                        fontSize: "0.65rem",
+                        fontWeight: 800,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        border: "1.5px solid #fff",
+                      }}
+                      className="badge-bounce"
+                    >
+                      {cartCount}
+                    </span>
+                  )}
                 </Link>
 
                 {/* Desktop Profile Dropdown */}
@@ -702,6 +976,71 @@ export default function Navbar() {
           )}
         </div>
       </div>
+
+      {/* ── Search modal ── */}
+      <div
+        className={`sk-search-overlay ${searchOpen ? "open" : ""}`}
+        onClick={() => setSearchOpen(false)}
+      >
+        <div
+          className={`sk-search-box ${searchOpen ? "open" : ""}`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <form onSubmit={handleSearchSubmit} className="sk-search-form">
+            <i className="fa fa-search" style={{ color: "var(--gray)" }}></i>
+            <input
+              type="text"
+              autoFocus={searchOpen}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search dishes, restaurants, categories…"
+              className="sk-search-input"
+            />
+            <button
+              type="button"
+              className="sk-search-close"
+              onClick={() => setSearchOpen(false)}
+              aria-label="Close search"
+            >
+              &times;
+            </button>
+          </form>
+        </div>
+      </div>
+
+      {/* ── Chat popup window ── */}
+      <div className={`sk-chat-window ${chatOpen ? "open" : ""}`}>
+        <div className="sk-chat-header">
+          <div className="sk-chat-header-title">
+            <i className="fa fa-comments"></i>
+            Chat Support
+          </div>
+          <button
+            className="sk-chat-header-close"
+            onClick={() => setChatOpen(false)}
+            aria-label="Close chat"
+          >
+            &times;
+          </button>
+        </div>
+        <div className="sk-chat-body">
+          <i className="fa fa-clock"></i>
+          <h6>Coming Soon</h6>
+          <p>
+            Live chat support isn't available just yet. Please reach us via
+            email or phone in the meantime — we'll be here to chat soon!
+          </p>
+        </div>
+      </div>
+
+      {/* ── Chat launcher button ── */}
+      <button
+        className="sk-chat-fab"
+        onClick={() => setChatOpen((prev) => !prev)}
+        aria-label={chatOpen ? "Close chat" : "Open chat"}
+      >
+        <i className={`fa ${chatOpen ? "fa-times" : "fa-comment-dots"}`}></i>
+      </button>
     </>
   );
 }

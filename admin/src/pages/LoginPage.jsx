@@ -187,22 +187,20 @@ export default function LoginPage() {
         <section className="auth-card">
           {/* Brand */}
           <Link className="auth-brand" to="/">
-            <span className="brand-icon">
-              <i className="bi bi-grid-1x2-fill" aria-hidden="true"></i>
+            <span
+              className="brand-icon"
+              style={{
+                background: "linear-gradient(135deg, #2563eb 0%, #3b82f6 100%)",
+                boxShadow: "0 4px 14px rgba(37,99,235,0.35)",
+              }}
+            >
+              <i className="bi bi-speedometer2" aria-hidden="true"></i>
             </span>
             <span>
-              <strong>adminHMD</strong>
-              <small>Sign in to your admin workspace.</small>
+              <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.1rem" }}>EasyDine Admin</strong>
+              <small>Sign in to your restaurant & order workspace.</small>
             </span>
           </Link>
-
-          {/* Hero image */}
-          <div className="auth-visual">
-            <img
-              src="/images/png/dasher-ui-bootstrap-5.jpg"
-              alt="adminHMD dashboard interface"
-            />
-          </div>
 
           {/* Form */}
           <form
@@ -211,10 +209,10 @@ export default function LoginPage() {
             onSubmit={handleSubmit}
           >
             <div className="mb-4">
-              <p className="eyebrow mb-1">Secure Access</p>
-              <h1 className="h3 mb-1">Login</h1>
+              <p className="eyebrow mb-1">Secure Portal Access</p>
+              <h1 className="h3 mb-1">Sign In</h1>
               <p className="text-muted mb-0">
-                Sign in to your admin workspace.
+                Welcome back! Please enter your credentials.
               </p>
             </div>
 
