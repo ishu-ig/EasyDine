@@ -118,7 +118,7 @@ function forgetPassword1(Model) {
                 await data.save()
 
                 mailer.sendMail({
-                    from: process.env.MAIL_SENDER,
+                    from: process.env.RESEND_FROM || process.env.MAIL_SENDER,
                     to: data.email,
                     subject: `Your OTP for Password Reset – Team ${process.env.SITE_NAME}`,
                     html: `

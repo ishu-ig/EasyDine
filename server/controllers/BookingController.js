@@ -84,7 +84,7 @@ async function createRecord(req, res) {
         // ✅ Send confirmation email only for COD (Net Banking confirmed after verifyOrder)
         if (finalData.bookingStatus) {
             mailer.sendMail({
-                from: process.env.MAIL_SENDER,
+                from: process.env.RESEND_FROM || process.env.MAIL_SENDER,
                 to: finalData.user.email,
                 subject: `Booking Status Update - Team ${process.env.SITE_NAME}`,
                 html: `
@@ -211,7 +211,7 @@ async function updateRecord(req, res) {
                 .populate("resturent", ["name", "finalPrice", "address", "phone"]);
             if (finalData.bookingStatus === "false") {
                 mailer.sendMail({
-                    from: process.env.MAIL_SENDER,
+                    from: process.env.RESEND_FROM || process.env.MAIL_SENDER,
                     to: finalData.user.email,
                     subject: `Booking Cancellation Notice - Team ${process.env.SITE_NAME}`,
                     html: `

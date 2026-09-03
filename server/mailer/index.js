@@ -1,24 +1,63 @@
-const nodemailer = require("nodemailer")
+const { Resend } = require("resend");
 
-const mailer = nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-        user: process.env.MAIL_SENDER,
-        pass: process.env.MAIL_PASSWORD
+const resend = new Resend(process.env.RESEND_API_KEY);
+
+const getSenderEmail = (customFrom) => {
+    if (process.env.RESEND_FROM) {
+        if (process.env.RESEND_FROM.includes("<")) {
+            return process.env.RESEND_FROM;
+        }
+        return `${process.env.SITE_NAME || "EasyDine"} <${process.env.RESEND_FROM}>`;
     }
-})
-
-// Verifies the connection/auth once at startup so a bad MAIL_SENDER,
-// wrong MAIL_PASSWORD (must be a Gmail App Password, not the regular
-// account password), or blocked network access shows up immediately in
-// the server logs — instead of failing silently inside every
-// fire-and-forget mailer.sendMail(...) call scattered across controllers.
-mailer.verify((error) => {
-    if (error) {
-        console.error("Mailer configuration error:", error.message)
-    } else {
-        console.log("Mailer is ready to send emails.")
+    if (customFrom && !customFrom.includes("@gmail.com")) {
+        return customFrom;
     }
-})
+    if (process.env.MAIL_SENDER && !process.env.MAIL_SENDER.includes("@gmail.com")) {
+        return `${process.env.SITE_NAME || "EasyDine"} <${process.env.MAIL_SENDER}>`;
+    }
+    return `${process.env.SITE_NAME || "EasyDine"} <onboarding@resend.dev>`;
+};
 
-module.exports = mailer
+const mailer = {
+    resend,
+    sendMail: async (options, callback) => {
+        try {
+            const sender = getSenderEmail(options.from);
+
+            const payload = {
+                from: sender,
+                to: Array.isArray(options.to) ? options.to : [options.to],
+                subject: options.subject || "Notification",
+                html: options.html,
+                text: options.text,
+            };
+
+            if (options.attachments) {
+                payload.attachments = options.attachments;
+            }
+
+            const { data, error } = await resend.emails.send(payload);
+
+            if (error) {
+                console.error("Resend send error:", error);
+                if (typeof callback === "function") {
+                    callback(error, null);
+                }
+                return { error };
+            }
+
+            if (typeof callback === "function") {
+                callback(null, data);
+            }
+            return { data };
+        } catch (err) {
+            console.error("Resend unexpected error:", err);
+            if (typeof callback === "function") {
+                callback(err, null);
+            }
+            return { error: err };
+        }
+    }
+};
+
+module.exports = mailer;

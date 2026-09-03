@@ -385,7 +385,7 @@ async function updateRecord(req, res) {
                         break;
                 }
                 mailer.sendMail({
-                    from: process.env.MAIL_SENDER,
+                    from: process.env.RESEND_FROM || process.env.MAIL_SENDER,
                     to: finalData.user.email,
                     subject: `Order Status Updated - Team ${process.env.SITE_NAME}`,
                     html: `

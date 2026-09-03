@@ -37,7 +37,7 @@ function sanitizeResturent(doc) {
 //    request, since the restaurant record is already saved by this point.
 function sendWelcomeEmail({ email, ownerName, name, plainPassword }) {
     mailer.sendMail({
-        from: process.env.MAIL_SENDER,
+        from: process.env.RESEND_FROM || process.env.MAIL_SENDER,
         to: email,
         subject: "Your Restaurant Account Is Ready - " + process.env.SITE_NAME,
         html: `
