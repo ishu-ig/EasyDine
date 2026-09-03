@@ -19,7 +19,9 @@ const whitelist = [
     "http://localhost:4000",
     "http://localhost:8000",
     "https://easy-dine-iota.vercel.app",
-    "https://easydine-86b9.onrender.com"
+    "https://easydine-86b9.onrender.com",
+    'https://admin-easydine.ishaanportfolio.com',
+    'https://easydine.ishaanportfolio.com'
 ];
 
 const corsOptions = {
