@@ -1,5 +1,6 @@
 const express = require("express");
 const cors = require("cors");
+const path = require("path");
 const http = require("http");
 const { Server } = require("socket.io");
 
@@ -69,20 +70,25 @@ require("./socket/trackingSocket")(io);
 
 // ---------------- Routes ----------------
 
-// Health check (useful for Render)
-app.get("/", (req, res) => {
-    res.send("API is running");
-});
-
 app.use("/api", Router);
 
-// ---------------- 404 Handler ----------------
-
-app.use((req, res) => {
+// API 404 (JSON)
+app.use("/api", (req, res) => {
     res.status(404).json({
         result: "Fail",
         message: `Route ${req.method} ${req.originalUrl} not found`,
     });
+});
+
+// ---------------- Admin React Build ----------------
+
+const adminBuild = path.join(__dirname, "admin/build");
+
+app.use(express.static(adminBuild));
+
+// Send index.html for every non-API route (React Router support)
+app.get(/^\/(?!api).*/, (req, res) => {
+    res.sendFile(path.join(adminBuild, "index.html"));
 });
 
 // ---------------- Error Handler ----------------
