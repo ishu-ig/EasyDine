@@ -43,6 +43,7 @@ async function getRecord(req, res) {
     try {
         let data = await Subcategory.find().sort({ _id: -1 })
             .populate("maincategory", ["name"])
+            .lean()
         res.send({
             result: "Done",
             count: data.length,

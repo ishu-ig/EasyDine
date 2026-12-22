@@ -47,7 +47,7 @@ async function getRecord(req, res) {
         const filter = {};
         if (req.query.active !== undefined) filter.active = req.query.active === "true";
 
-        const data = await Banner.find(filter).sort({ _id: -1 });
+        const data = await Banner.find(filter).sort({ _id: -1 }).lean();
         res.send({ result: "Done", count: data.length, data });
 
     } catch (error) {

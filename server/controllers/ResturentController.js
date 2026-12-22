@@ -252,7 +252,8 @@ async function getRecord(req, res) {
                     select: "name pic active"
                 }
             })
-            .select("-password -otp")
+            .select("-password -otp -reviews")
+            .lean()
 
         res.send({ result: "Done", count: data.length, data })
 
@@ -277,6 +278,7 @@ async function getSingleRecord(req, res) {
                     select: "name pic active"
                 }
             })
+            .lean()
 
         if (!data) {
             return res.status(404).send({ result: "Fail", reason: "Record Not Found" })

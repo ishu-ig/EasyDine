@@ -11,7 +11,9 @@ export default function ResturentSlider({ title, data }) {
   const dispatch = useDispatch();
   const ResturentStateData = useSelector(state => state.ResturentStateData);
 
-  useEffect(() => { dispatch(getResturent()); }, [ResturentStateData.length, dispatch]);
+  useEffect(() => {
+    if (ResturentStateData.length === 0) dispatch(getResturent());
+  }, [ResturentStateData.length, dispatch]);
 
   return (
     <section style={{

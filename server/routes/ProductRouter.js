@@ -16,7 +16,7 @@ const {
 // ── Product CRUD ──────────────────────────────────────────────────────────────
 ProductRouter.post(   "", verifyBoth,      productUploader.single("pic"), createRecord)
 ProductRouter.get(    "",                                                getRecord)
-ProductRouter.get(    "/:_id", verifyBoth    ,                                 getSingleRecord)
+ProductRouter.get(    "/:_id",                                           getSingleRecord)
 ProductRouter.put(    "/:_id", verifyBoth,  productUploader.single("pic"), updateRecord)
 ProductRouter.delete( "/:_id",  verifyBoth,                              deleteRecord)
 
@@ -24,7 +24,7 @@ ProductRouter.delete( "/:_id",  verifyBoth,                              deleteR
 // GET    /product/:_id/review          → list all reviews for a product (public)
 // POST   /product/:_id/review          → add a review       (logged-in users)
 // DELETE /product/:_id/review/:reviewId → delete a review   (owner or admin)
-ProductRouter.get(    "/:_id/review", verifyBuyer ,           getReviews)
+ProductRouter.get(    "/:_id/review",                       getReviews)
 ProductRouter.post(   "/:_id/review", verifyThree , addReview)
 ProductRouter.delete( "/:_id/review/:reviewId", verifyThree,  deleteReview)
 

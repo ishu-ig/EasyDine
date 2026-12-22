@@ -1,8 +1,7 @@
 import React from 'react'
 import { Swiper, SwiperSlide } from 'swiper/react'
-import { Autoplay, Navigation, Pagination } from 'swiper/modules'
+import { Autoplay, Pagination } from 'swiper/modules'
 import 'swiper/css'
-import 'swiper/css/navigation'
 import 'swiper/css/pagination'
 
 /*
@@ -75,6 +74,7 @@ export default function Deals() {
                 .deals-section {
                     background: #FFFBF7;
                     padding: clamp(40px, 8vw, 72px) 0;
+                    overflow: hidden;
                 }
                 .deals-heading {
                     text-align: center;
@@ -97,8 +97,8 @@ export default function Deals() {
                 }
 
                 .deals-swiper {
-                    padding: 6px 6px 48px !important;
-                    overflow: visible !important;
+                    padding: 6px 0 48px !important;
+                    overflow: hidden !important;
                 }
 
                 .deal-card {
@@ -164,26 +164,40 @@ export default function Deals() {
                     filter: drop-shadow(0 14px 18px rgba(0,0,0,0.35));
                 }
 
-                .deals-swiper .swiper-button-next,
-                .deals-swiper .swiper-button-prev {
-                    color: var(--dark, #1c1009);
-                    background: #fff;
-                    width: 38px;
-                    height: 38px;
-                    border-radius: 50%;
-                    box-shadow: 0 4px 14px rgba(0,0,0,0.15);
-                }
-                .deals-swiper .swiper-button-next::after,
-                .deals-swiper .swiper-button-prev::after {
-                    font-size: 14px;
-                    font-weight: 900;
-                }
                 .deals-swiper .swiper-pagination-bullet {
                     background: var(--primary);
                     opacity: 0.35;
                 }
                 .deals-swiper .swiper-pagination-bullet-active {
                     opacity: 1;
+                }
+                @media (max-width: 768px) {
+                    .deal-card {
+                        height: 170px;
+                        padding: 14px 12px;
+                        border-radius: 14px;
+                    }
+                    .deal-card-text {
+                        max-width: 72%;
+                    }
+                    .deal-card-title {
+                        font-size: 1rem;
+                        margin-bottom: 6px;
+                    }
+                    .deal-card-subtitle {
+                        font-size: 0.72rem;
+                        margin-bottom: 12px;
+                    }
+                    .deal-card-cta {
+                        font-size: 0.68rem;
+                        padding: 7px 14px;
+                    }
+                    .deal-card-imgwrap {
+                        width: 90px;
+                        height: 90px;
+                        right: -10px;
+                        bottom: -8px;
+                    }
                 }
             `}</style>
 
@@ -196,17 +210,18 @@ export default function Deals() {
 
                     <Swiper
                         className="deals-swiper"
-                        modules={[Autoplay, Navigation, Pagination]}
-                        spaceBetween={20}
-                        slidesPerView={1}
-                        loop={DEALS.length > 1}
+                        modules={[Autoplay, Pagination]}
+                        spaceBetween={12}
+                        slidesPerView={2}
+                        loop={true}
+                        watchSlidesProgress={true}
+                        loopAdditionalSlides={2}
                         autoplay={{ delay: 4000, disableOnInteraction: false }}
-                        navigation
                         pagination={{ clickable: true }}
                         breakpoints={{
-                            640: { slidesPerView: 1.15 },
-                            992: { slidesPerView: 2 },
-                            1400: { slidesPerView: DEALS.length >= 3 ? 3 : 2 },
+                            640: { slidesPerView: 2, spaceBetween: 16 },
+                            992: { slidesPerView: 2, spaceBetween: 20 },
+                            1400: { slidesPerView: 3, spaceBetween: 20 },
                         }}
                     >
                         {DEALS.map((deal) => (

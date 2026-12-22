@@ -83,10 +83,12 @@ async function getRecord(req, res) {
         if (req.query.resturent)                   filter.resturent     = req.query.resturent
 
         let data = await Product.find(filter)
+            .select("-reviews")
             .sort({ _id: -1 })
             .populate("maincategory", ["name"])
             .populate("subcategory",  ["name"])
             .populate("resturent",    ["name", "status", "isOpen"])
+            .lean()
 
         res.send({ result: "Done", count: data.length, data })
 
@@ -104,6 +106,7 @@ async function getSingleRecord(req, res) {
             .populate("subcategory",     ["name"])
             .populate("resturent",       ["name", "status", "isOpen"])
             .populate("reviews.user",    ["name", "email"])
+            .lean()
 
         if (!data) {
             return res.status(404).send({ result: "Fail", reason: "Record Not Found" })

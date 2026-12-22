@@ -1,4 +1,4 @@
-import { put, takeEvery } from "redux-saga/effects";
+import { put, takeEvery, takeLatest } from "redux-saga/effects";
 import {
   CREATE_BANNER,
   CREATE_BANNER_RED,
@@ -27,10 +27,12 @@ function* createSaga(action) {
 
 function* getSaga() {
   let response = yield getRecord("banner");
-  yield put({
-    type: GET_BANNER_RED,
-    payload: response.data
-  });
+  if (response?.data) {
+    yield put({
+      type: GET_BANNER_RED,
+      payload: response.data
+    });
+  }
 }
 
 function* updateSaga(action) {
@@ -51,7 +53,7 @@ function* deleteSaga(action) {
 
 export default function* bannerSagas() {
   yield takeEvery(CREATE_BANNER, createSaga);
-  yield takeEvery(GET_BANNER, getSaga);
+  yield takeLatest(GET_BANNER, getSaga);
   yield takeEvery(UPDATE_BANNER, updateSaga);
   yield takeEvery(DELETE_BANNER, deleteSaga);
 }

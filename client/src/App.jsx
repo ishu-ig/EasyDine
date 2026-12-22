@@ -1,7 +1,18 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
+import { useDispatch } from 'react-redux'
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import Navbar from './Components/Navbar'
 import Footer from './Components/Footer'
+import Preloader from './Components/Preloader'
+import { getRecord } from './Redux/Sagas/Services/ApiCallingService'
+import {
+  GET_BANNER_RED,
+  GET_MAINCATEGORY_RED,
+  GET_SUBCATEGORY_RED,
+  GET_PRODUCT_RED,
+  GET_RESTURENT_RED,
+  GET_TESTIMONIAL_RED
+} from './Redux/Constant'
 import HomePage from './pages/HomePage'
 import AboutPage from './pages/AboutPage'
 import FeaturesPage from './pages/FeaturesPage'
@@ -37,7 +48,57 @@ import LiveOrderTrackingPage from './pages/LiveOrderTrackingPage'
 
 
 
+const INITIAL_ENDPOINTS = [
+  { collection: "banner", type: GET_BANNER_RED },
+  { collection: "maincategory", type: GET_MAINCATEGORY_RED },
+  { collection: "subcategory", type: GET_SUBCATEGORY_RED },
+  { collection: "product", type: GET_PRODUCT_RED },
+  { collection: "resturent", type: GET_RESTURENT_RED },
+  { collection: "testimonial", type: GET_TESTIMONIAL_RED },
+];
+
 export default function App() {
+  const dispatch = useDispatch();
+  const [appReady, setAppReady] = useState(false);
+  const [loadProgress, setLoadProgress] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    let completed = 0;
+
+    // Safety fallback so a slow/unreachable backend never locks the UI forever
+    const fallbackTimer = setTimeout(() => {
+      if (active) {
+        setLoadProgress(100);
+        setAppReady(true);
+      }
+    }, 15000);
+
+    Promise.allSettled(
+      INITIAL_ENDPOINTS.map(async ({ collection, type }) => {
+        const res = await getRecord(collection);
+        if (active && res?.data) {
+          dispatch({ type, payload: res.data });
+        }
+        completed += 1;
+        if (active) {
+          setLoadProgress((completed / INITIAL_ENDPOINTS.length) * 100);
+        }
+      })
+    ).finally(() => {
+      clearTimeout(fallbackTimer);
+      if (active) {
+        setLoadProgress(100);
+        setAppReady(true);
+      }
+    });
+
+    return () => {
+      active = false;
+      clearTimeout(fallbackTimer);
+    };
+  }, [dispatch]);
+
   function ScrollHandler() {
   const { pathname } = useLocation();
   useEffect(() => {
@@ -47,6 +108,7 @@ export default function App() {
 }
   return (
     <BrowserRouter>
+      <Preloader visible={!appReady} progress={loadProgress} />
       <ScrollHandler />
         <Navbar />
         <Routes>

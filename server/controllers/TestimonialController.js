@@ -38,7 +38,7 @@ async function createRecord(req, res) {
 
 async function getRecord(req, res) {
     try {
-        let data = await Testimonial.find().sort({ _id: -1 })
+        let data = await Testimonial.find().sort({ _id: -1 }).lean()
         res.send({
             result: "Done",
             count: data.length,

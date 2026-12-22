@@ -17,7 +17,9 @@ export default function Navbar() {
   const cartCount = Array.isArray(CartStateData) ? CartStateData.length : 0;
 
   useEffect(() => {
-    dispatch(getCart());
+    if (localStorage.getItem("userid") && localStorage.getItem("token")) {
+      dispatch(getCart());
+    }
   }, [dispatch]);
 
 useEffect(() => {

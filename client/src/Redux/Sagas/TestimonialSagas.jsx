@@ -1,4 +1,4 @@
-import { put, takeEvery } from "redux-saga/effects";
+import { put, takeEvery, takeLatest } from "redux-saga/effects";
 import { CREATE_TESTIMONIAL, CREATE_TESTIMONIAL_RED, DELETE_TESTIMONIAL, DELETE_TESTIMONIAL_RED, GET_TESTIMONIAL, GET_TESTIMONIAL_RED, UPDATE_TESTIMONIAL, UPDATE_TESTIMONIAL_RED } from "../Constant";
 // import { createRecord, deleteRecord, getRecord,  updateRecord } from "./Services/ApiCallingService";
 import { createMultiPartRecord, deleteRecord, getRecord, updateMultiPartRecord } from "./Services/ApiCallingService";
@@ -11,7 +11,9 @@ function* createSaga(action) {
 
 function* getSaga(action) {
     let response = yield getRecord("testimonial")
-    yield put({ type: GET_TESTIMONIAL_RED, payload: response.data })
+    if (response?.data) {
+        yield put({ type: GET_TESTIMONIAL_RED, payload: response.data })
+    }
 }
 
 function* updateSaga(action) {
@@ -26,7 +28,7 @@ function* deleteSaga(action) {
 }
 export default function* testimonialSaga() {
     yield takeEvery(CREATE_TESTIMONIAL, createSaga)
-    yield takeEvery(GET_TESTIMONIAL, getSaga)
+    yield takeLatest(GET_TESTIMONIAL, getSaga)
     yield takeEvery(UPDATE_TESTIMONIAL, updateSaga)
     yield takeEvery(DELETE_TESTIMONIAL, deleteSaga)
 }

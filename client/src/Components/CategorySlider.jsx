@@ -18,11 +18,9 @@ export default function CategorySlider({ title, data, type }) {
   );
 
   useEffect(() => {
-    dispatch(getMaincategory());
-  }, [MaincategoryStateData.length, dispatch]);
-  useEffect(() => {
-    dispatch(getSubcategory());
-  }, [SubcategoryStateData.length, dispatch]);
+    if (MaincategoryStateData.length === 0) dispatch(getMaincategory());
+    if (SubcategoryStateData.length === 0) dispatch(getSubcategory());
+  }, [dispatch, MaincategoryStateData.length, SubcategoryStateData.length]);
 
   return (
     <section

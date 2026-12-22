@@ -1,4 +1,4 @@
-import { put, takeEvery } from "redux-saga/effects";
+import { put, takeEvery, takeLatest } from "redux-saga/effects";
 import { CREATE_PRODUCT, CREATE_PRODUCT_RED, DELETE_PRODUCT, DELETE_PRODUCT_RED, GET_PRODUCT, GET_PRODUCT_RED, UPDATE_PRODUCT, UPDATE_PRODUCT_RED } from "../Constant";
 // import { createRecord, deleteRecord, getRecord,  updateRecord } from "./Services/ApiCallingService";
 import { createMultiPartRecord, deleteRecord, getRecord, updateMultiPartRecord } from "./Services/ApiCallingService";
@@ -11,7 +11,9 @@ function* createSaga(action) {
 
 function* getSaga(action) {
     let response = yield getRecord("product")
-    yield put({ type: GET_PRODUCT_RED, payload: response.data })
+    if (response?.data) {
+        yield put({ type: GET_PRODUCT_RED, payload: response.data })
+    }
 }
 
 function* updateSaga(action) {
@@ -26,7 +28,7 @@ function* deleteSaga(action) {
 }
 export default function* productSaga() {
     yield takeEvery(CREATE_PRODUCT, createSaga)
-    yield takeEvery(GET_PRODUCT, getSaga)
+    yield takeLatest(GET_PRODUCT, getSaga)
     yield takeEvery(UPDATE_PRODUCT, updateSaga)
     yield takeEvery(DELETE_PRODUCT, deleteSaga)
 }

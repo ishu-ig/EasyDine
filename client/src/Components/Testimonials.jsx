@@ -30,8 +30,8 @@ export default function Testimonials() {
   }, []);
 
   useEffect(() => {
-    dispatch(getTestimonial());
-  }, [TestimonialStateData.length]);
+    if (TestimonialStateData.length === 0) dispatch(getTestimonial());
+  }, [TestimonialStateData.length, dispatch]);
 
   const swiperOptions = {
     effect: 'coverflow',

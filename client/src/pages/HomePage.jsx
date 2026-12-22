@@ -43,11 +43,11 @@ export default function HomePage() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    dispatch(getBanner());
-    dispatch(getMaincategory());
-    dispatch(getSubcategory());
-    dispatch(getProduct());
-    dispatch(getResturent());
+    if (BannerStateData.length === 0) dispatch(getBanner());
+    if (MaincategoryStateData.length === 0) dispatch(getMaincategory());
+    if (SubcategoryStateData.length === 0) dispatch(getSubcategory());
+    if (ProductStateData.length === 0) dispatch(getProduct());
+    if (ResturentStateData.length === 0) dispatch(getResturent());
   }, [dispatch]);
 
   // After the visitor has been on the homepage a while, nudge them to log in

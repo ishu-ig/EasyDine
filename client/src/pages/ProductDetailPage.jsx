@@ -542,16 +542,25 @@ export default function ProductDetailPage() {
 
 
 
-  /* ── Load product list ─────────────────────────────────── */
+  /* ── Load product list (cached seed) & fresh single record (with reviews) ── */
   useEffect(() => {
-    dispatch(getProduct());
-  }, [dispatch]);
+    if (ProductStateData.length === 0) {
+      dispatch(getProduct());
+    }
+  }, [dispatch, ProductStateData.length]);
 
   useEffect(() => {
+    setQty(1);
+    setActiveThumb(0);
+    setReviewError("");
+    setReviewSuccess("");
+
     if (ProductStateData.length) {
       const item = ProductStateData.find((x) => x._id === _id);
-      setData(item || {});
-      setSelectedVariantName(getDefaultVariant(item)?.name || null);
+      if (item) {
+        setData((prev) => (prev?._id === item._id ? { ...item, ...prev } : item));
+        setSelectedVariantName(getDefaultVariant(item)?.name || null);
+      }
       setRelated(
         ProductStateData.filter(
           (x) =>
@@ -563,12 +572,36 @@ export default function ProductDetailPage() {
     }
   }, [ProductStateData, _id]);
 
-  /* ── Load cart & wishlist ──────────────────────────────── */
   useEffect(() => {
-    dispatch(getCart());
-  }, [dispatch]);
+    let active = true;
+    (async () => {
+      try {
+        const headers = {};
+        const token = localStorage.getItem("token");
+        if (token) headers.authorization = token;
+
+        const res = await fetch(`${SERVER}/api/product/${_id}`, { headers });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (active && json?.result === "Done" && json.data) {
+          setData(json.data);
+          setSelectedVariantName((prev) => prev || getDefaultVariant(json.data)?.name || null);
+        }
+      } catch (err) {
+        console.error("Failed to fetch product detail:", err);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [_id]);
+
+  /* ── Load cart & wishlist (only when logged in) ────────── */
   useEffect(() => {
-    dispatch(getWishlist());
+    if (localStorage.getItem("userid") && localStorage.getItem("token")) {
+      dispatch(getCart());
+      dispatch(getWishlist());
+    }
   }, [dispatch]);
 
   /*
@@ -580,8 +613,10 @@ export default function ProductDetailPage() {
    * dish's restaurant up by id below.
    */
   useEffect(() => {
-    dispatch(getResturent());
-  }, [dispatch]);
+    if (ResturentStateData.length === 0) {
+      dispatch(getResturent());
+    }
+  }, [dispatch, ResturentStateData.length]);
 
   /* ── Submit review ─────────────────────────────────────── */
   const submitReview = async () => {
@@ -615,7 +650,11 @@ export default function ProductDetailPage() {
       );
       const json = await res.json();
       if (json.result === "Done") {
-        setData((prev) => ({ ...prev, reviews: json.data }));
+        setData((prev) => ({
+          ...prev,
+          reviews: json.reviews ?? json.data ?? prev.reviews,
+          rating: json.averageRating ?? prev.rating,
+        }));
         setReviewComment("");
         setReviewRating(5);
         setReviewSuccess("Your review has been submitted!");
@@ -669,7 +708,8 @@ export default function ProductDetailPage() {
       alert("This restaurant is currently closed and not accepting orders.");
       return;
     }
-    if (!activeVariant || activeVariant.available === false) {
+    const hasVariants = Array.isArray(data?.variants) && data.variants.length > 0;
+    if (hasVariants && (!activeVariant || activeVariant.available === false)) {
       alert("This option is currently unavailable.");
       return;
     }
@@ -724,13 +764,14 @@ export default function ProductDetailPage() {
       }
 
       // Add new product
+      const unitPrice = activeVariant?.finalPrice ?? data?.finalPrice ?? data?.basePrice ?? 0;
       await dispatch(
         createCart({
           user: userId,
           product: data._id,
-          variant: activeVariant?.name,
+          variant: activeVariant?.name || "Full",
           qty,
-          total: (activeVariant?.finalPrice || 0) * qty,
+          total: unitPrice * qty,
         }),
       );
 
@@ -832,6 +873,11 @@ export default function ProductDetailPage() {
     data?.variants?.find((v) => v.name === selectedVariantName) ||
     getDefaultVariant(data);
 
+  const displayFinalPrice =
+    activeVariant?.finalPrice ?? data?.finalPrice ?? data?.basePrice ?? 0;
+  const displayBasePrice =
+    activeVariant?.price ?? data?.basePrice ?? displayFinalPrice;
+
   const comments = data?.reviews || [];
 
   /* ── Average rating ────────────────────────────────────── */
@@ -860,9 +906,13 @@ export default function ProductDetailPage() {
         .comment-card:hover  { transform:translateY(-3px); box-shadow:var(--shadow-md)!important }
         .review-submit-btn:hover { background:var(--accent)!important; transform:translateY(-1px) }
         @media(max-width:768px){
-          .pdp-detail-card  { padding:24px!important }
+          .pdp-detail-card  { padding:20px!important }
           .pdp-dish-name    { font-size:1.7rem!important }
           .pdp-final-price  { font-size:1.7rem!important }
+          .pdp-action-row   { gap:10px!important }
+          .pdp-qty-box      { width:100%!important; justify-content:space-between!important }
+          .pdp-qty-btn      { width:48px!important; height:46px!important }
+          .pdp-cart-btn     { min-width:0!important; flex:1 1 auto!important; padding:12px 18px!important }
         }
       `}</style>
 
@@ -1123,11 +1173,11 @@ export default function ProductDetailPage() {
 
                   <div style={styles.priceBlock}>
                     <span style={styles.finalPrice} className="pdp-final-price">
-                      &#8377;{activeVariant?.finalPrice ?? 0}
+                      &#8377;{displayFinalPrice}
                     </span>
-                    {activeVariant?.price !== activeVariant?.finalPrice && (
+                    {displayBasePrice !== displayFinalPrice && (
                       <span style={styles.basePrice}>
-                        &#8377;{activeVariant?.price}
+                        &#8377;{displayBasePrice}
                       </span>
                     )}
                     {data?.discount > 0 && (
@@ -1138,12 +1188,13 @@ export default function ProductDetailPage() {
                   </div>
 
                   <div
+                    className="pdp-action-row"
                     style={{
                       ...styles.actionRow,
                       opacity: isRestaurantClosed ? 0.7 : 1,
                     }}
                   >
-                    <div style={styles.qtyBox}>
+                    <div className="pdp-qty-box" style={styles.qtyBox}>
                       <button
                         className="pdp-qty-btn"
                         style={styles.qtyBtn}
