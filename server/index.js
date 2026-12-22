@@ -1,6 +1,5 @@
 const express = require("express");
 const cors = require("cors");
-const path = require("path");
 const http = require("http");
 const { Server } = require("socket.io");
 
@@ -21,19 +20,32 @@ const whitelist = [
     "https://easydine-86b9.onrender.com",
     "https://admin-easydine.ishaanportfolio.com",
     "https://easydine.ishaanportfolio.com",
-    "https://easydine-client.vercel.app"
-]
+    "https://easydine-client.vercel.app",
+    // Add your other deployed frontends here (Tastora, ShopKaro, HealthApp), e.g.
+    // "https://tastora-seven.vercel.app",
+    // "https://shop-karo-ashy.vercel.app",
+    // "https://health-care-app-seven.vercel.app",
+];
+
+// Optional: extra origins from env, comma separated
+// EXTRA_ORIGINS=https://a.com,https://b.com
+if (process.env.EXTRA_ORIGINS) {
+    process.env.EXTRA_ORIGINS.split(",")
+        .map((o) => o.trim())
+        .filter(Boolean)
+        .forEach((o) => whitelist.push(o));
+}
 
 const corsOptions = {
     origin: function (origin, callback) {
-
+        // No origin = mobile apps, Postman, server-to-server
         if (!origin || whitelist.includes(origin)) {
             callback(null, true);
         } else {
-            callback(new Error("CORS Error"));
+            callback(null, false); // blocks the request without a 500 error
         }
     },
-    credentials: true
+    credentials: true,
 };
 
 app.use(cors(corsOptions));
@@ -45,8 +57,8 @@ const io = new Server(server, {
     cors: {
         origin: whitelist,
         methods: ["GET", "POST"],
-        credentials: true
-    }
+        credentials: true,
+    },
 });
 
 // Make io available inside controllers/routes
@@ -57,14 +69,30 @@ require("./socket/trackingSocket")(io);
 
 // ---------------- Routes ----------------
 
+// Health check (useful for Render)
+app.get("/", (req, res) => {
+    res.send("API is running");
+});
+
 app.use("/api", Router);
 
-// ---------------- React Build ----------------
+// ---------------- 404 Handler ----------------
 
-app.use(express.static(path.join(__dirname, "admin/build")));
+app.use((req, res) => {
+    res.status(404).json({
+        result: "Fail",
+        message: `Route ${req.method} ${req.originalUrl} not found`,
+    });
+});
 
-app.get("*", (req, res) => {
-    res.sendFile(path.join(__dirname, "client/build", "index.html"));
+// ---------------- Error Handler ----------------
+
+app.use((err, req, res, next) => {
+    console.error(err);
+    res.status(err.status || 500).json({
+        result: "Fail",
+        message: err.message || "Internal Server Error",
+    });
 });
 
 // ---------------- Start Server ----------------
