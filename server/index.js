@@ -1,4 +1,3 @@
-
 const express = require("express");
 const cors = require("cors");
 const path = require("path");
@@ -13,11 +12,6 @@ const server = http.createServer(app);
 
 const Router = require("./routes/index");
 
-// ---------------- BUILD PATHS ----------------
-
-const clientBuildPath = path.join(__dirname, "client", "build");
-const adminBuildPath = path.join(__dirname, "admin", "build");
-
 // ---------------- CORS ----------------
 
 const whitelist = [
@@ -28,10 +22,11 @@ const whitelist = [
     "https://admin-easydine.ishaanportfolio.com",
     "https://easydine.ishaanportfolio.com",
     "https://easydine-client.vercel.app"
-];
+]
 
 const corsOptions = {
     origin: function (origin, callback) {
+
         if (!origin || whitelist.includes(origin)) {
             callback(null, true);
         } else {
@@ -43,63 +38,39 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
 
-// ---------------- SOCKET.IO ----------------
+// ---------------- Socket.IO ----------------
 
 const io = new Server(server, {
     cors: {
         origin: whitelist,
-        methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+        methods: ["GET", "POST"],
         credentials: true
     }
 });
 
-// Make io available in controllers
+// Make io available inside controllers/routes
 app.set("io", io);
 
 // Initialize tracking socket
 require("./socket/trackingSocket")(io);
 
-// ---------------- API ROUTES ----------------
+// ---------------- Routes ----------------
 
 app.use("/api", Router);
 
-// ---------------- ADMIN BUILD ----------------
+// ---------------- React Build ----------------
 
-// Serve admin static assets
-app.use("/admin", express.static(adminBuildPath));
+app.use(express.static(path.join(__dirname, "admin/build")));
 
-// Admin React Router fallback
-app.get("/admin/{*splat}", (req, res) => {
-    res.sendFile(path.join(adminBuildPath, "index.html"));
+app.get("*", (req, res) => {
+    res.sendFile(path.join(__dirname, "client/build", "index.html"));
 });
 
-// ---------------- CLIENT BUILD ----------------
-
-// Serve customer website static assets
-app.use(express.static(clientBuildPath));
-
-// Client React Router fallback
-app.get("/{*splat}", (req, res) => {
-    res.sendFile(path.join(clientBuildPath, "index.html"));
-});
-
-// ---------------- ERROR HANDLER ----------------
-
-app.use((err, req, res, next) => {
-    console.error("Server Error:", err.message);
-
-    res.status(err.status || 500).json({
-        success: false,
-        message: err.message || "Internal Server Error"
-    });
-});
-
-// ---------------- START SERVER ----------------
+// ---------------- Start Server ----------------
 
 const PORT = process.env.PORT || 8000;
 
 server.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
+    console.log(`Server Running on http://localhost:${PORT}`);
 });
